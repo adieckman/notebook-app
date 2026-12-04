@@ -31,11 +31,11 @@ export const TAPE_COLORS = [
   { key: 'masking', name: 'Masking', hex: '#efece4' },
 ] as const;
 
-export function paletteFor(kind: 'note' | 'snippet') {
+export function paletteFor(kind: string) {
   return kind === 'note' ? NOTE_COLORS : TAPE_COLORS;
 }
 
-export function colorHex(kind: 'note' | 'snippet', key: string): string {
+export function colorHex(kind: string, key: string): string {
   const p = paletteFor(kind);
   return (p.find((c) => c.key === key) ?? p[0]).hex;
 }

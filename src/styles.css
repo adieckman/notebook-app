@@ -245,7 +245,8 @@ button { font: inherit; color: inherit; }
 
 @media (max-width: 480px) {
   .tb-btn { padding: 0 8px; }
-  .tb-zoom { display: none; }
+  .tb-zoom, .tb-zoombtn, .tb-label { display: none; }
+  .tb-sep { margin: 0 2px; }
   .popover { right: -4px; }
 }
 
@@ -310,3 +311,63 @@ button { font: inherit; color: inherit; }
 }
 .palette-swatch:hover { transform: scale(1.1); }
 .palette-swatch.active { box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 0 0 2px #0e182c, 0 0 0 4px var(--accent); }
+
+/* ---------- photo: a print with a thin white border ---------- */
+.photo-frame {
+  padding: 6px;
+  background: #fdfcf8;
+  border-radius: 2px;
+  box-shadow: 0 1px 1px rgba(0,0,0,.25), 0 8px 24px rgba(0, 6, 20, .45);
+  box-sizing: content-box;
+}
+.photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.photo.selected .photo-frame { box-shadow: 0 0 0 2px var(--accent), 0 12px 30px rgba(0, 6, 20, .55); }
+.photo-missing { width: 100%; height: 100%; display: grid; place-items: center; background: #e9e6de; color: #6b6f78; font-size: 13px; }
+.item-resize {
+  position: absolute;
+  right: -11px;
+  bottom: -11px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: #1a2a48;
+  color: var(--accent);
+  display: grid; place-items: center;
+  cursor: nwse-resize;
+  touch-action: none;
+  padding: 0;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(0,0,0,.4);
+}
+
+/* ---------- sync ---------- */
+.popover-sync { width: 320px; }
+.sync-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.sync-text { font-size: 13px; line-height: 1.5; color: var(--ui-muted); margin: 0 0 12px; }
+.sync-hint { font-size: 12px; line-height: 1.45; color: var(--ui-muted); margin: 8px 0; }
+.sync-error { font-size: 13px; color: #ff9b9b; margin: 8px 0 0; }
+.sync-primary { width: 100%; height: 40px; border: 0; border-radius: 10px; background: var(--accent); color: #0b1a33; font-weight: 600; font-size: 14px; cursor: pointer; margin-bottom: 6px; }
+.sync-primary:disabled { opacity: .6; cursor: default; }
+.sync-link { border: 0; background: transparent; color: var(--accent); font-size: 13px; padding: 6px 0; cursor: pointer; }
+.sync-link.danger { color: #ff9b9b; }
+.sync-input { width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--ui-border); background: rgba(255,255,255,.05); color: var(--ui-text); font: 16px 'Courier Prime', ui-monospace, monospace; padding: 0 10px; margin-bottom: 8px; }
+.sync-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sync-code { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid var(--ui-border); }
+.sync-code code { flex: 1; min-width: 0; font: 700 14px 'Courier Prime', ui-monospace, monospace; overflow-wrap: anywhere; color: var(--tape); }
+.sync-small { border: 1px solid var(--ui-border); background: transparent; border-radius: 7px; font-size: 12px; padding: 4px 8px; cursor: pointer; flex: none; }
+.sync-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 4px; }
+.sync-confirm { font-size: 13px; color: var(--ui-muted); }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-muted); flex: none; }
+.s-synced { background: #5fd38d; }
+.s-syncing, .s-connecting { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+.s-offline { background: #e8b65c; }
+.s-error { background: #ff7b7b; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .s-syncing, .s-connecting { animation: none; } }
+.tb-btn .sync-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; box-shadow: 0 0 0 2px #0e182c; }
+.tb-btn { position: relative; }
+
+.modal-backdrop { position: fixed; inset: 0; background: rgba(3, 8, 20, .55); display: grid; place-items: center; z-index: 30; padding: 16px; }
+.modal { width: min(380px, 100%); background: rgba(14, 24, 44, .98); border: 1px solid var(--ui-border); border-radius: 14px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.modal-actions { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+.modal-actions .sync-primary { width: auto; padding: 0 18px; margin: 0; }

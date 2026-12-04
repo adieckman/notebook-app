@@ -1,4 +1,4 @@
-export type ItemKind = 'note' | 'snippet';
+export type ItemKind = 'note' | 'snippet' | 'photo';
 
 /** A thing placed on the canvas. Positions are in world units (zoom 1 = 1px). */
 export interface Item {
@@ -9,6 +9,9 @@ export interface Item {
   title: string; // notes only
   body: string;
   color: string; // palette key, see themes.ts
+  imageId: string; // photos only: key of the image file in device storage / cloud
+  w: number; // photos only: width in world units
+  h: number; // photos only: height in world units
   rotation: number; // degrees, used for the tape look on snippets
   z: number; // stacking order
   createdAt: number;
@@ -39,6 +42,9 @@ export interface NotebookDoc {
   items: Record<string, Item>;
   grid: GridSettings;
   snap: SnapSettings;
+  settingsUpdatedAt: number;
+  /** id -> time of deletion, so deletes reach other devices. */
+  deleted: Record<string, number>;
 }
 
 /** screen = world * zoom + (x, y) */

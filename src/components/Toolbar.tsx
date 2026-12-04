@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GridSettings, GridTheme, SnapSettings } from '../types';
 import { ANCHORS, ANCHOR_NAMES } from '../snap';
+import { SyncPanel } from './SyncPanel';
+import { useSync } from '../sync';
 import { THEMES } from '../themes';
 
 interface Props {
@@ -10,6 +12,7 @@ interface Props {
   onSnap: (patch: Partial<SnapSettings>) => void;
   onAddNote: () => void;
   onAddSnippet: () => void;
+  onAddPhotos: (files: File[]) => void;
   onZoom: (factor: number) => void;
   onResetView: () => void;
   onGrid: (patch: Partial<GridSettings>) => void;
@@ -24,8 +27,10 @@ const Icon = ({ d }: { d: string }) => (
 );
 
 export function Toolbar(p: Props) {
-  const [open, setOpen] = useState<null | 'grid' | 'snap' | 'menu'>(null);
+  const [open, setOpen] = useState<null | 'grid' | 'snap' | 'sync' | 'menu'>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const sync = useSync();
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,17 +50,32 @@ export function Toolbar(p: Props) {
       <button className="tb-btn tb-primary" onClick={p.onAddSnippet} title="New snippet (S)">
         <span className="swatch-snippet" /> Snippet
       </button>
+      <button className="tb-btn tb-primary" onClick={() => photoRef.current?.click()} title="Add photos (or paste / drop them on the canvas)">
+        <Icon d="M3 6.5A1.5 1.5 0 0 1 4.5 5h2l1.2-1.6h4.6L13.5 5h2A1.5 1.5 0 0 1 17 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5zM10 13.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z" /> <span className="tb-label">Photo</span>
+      </button>
+      <input
+        ref={photoRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = '';
+          if (files.length) p.onAddPhotos(files);
+        }}
+      />
       <span className="tb-sep" />
-      <button className="tb-btn tb-icon" onClick={() => p.onZoom(1 / 1.25)} title="Zoom out" aria-label="Zoom out">
+      <button className="tb-btn tb-icon tb-zoombtn" onClick={() => p.onZoom(1 / 1.25)} title="Zoom out" aria-label="Zoom out">
         <Icon d="M5 10h10" />
       </button>
       <button className="tb-btn tb-zoom" onClick={p.onResetView} title="Back to the middle at 100%">
         {Math.round(p.zoom * 100)}%
       </button>
-      <button className="tb-btn tb-icon" onClick={() => p.onZoom(1.25)} title="Zoom in" aria-label="Zoom in">
+      <button className="tb-btn tb-icon tb-zoombtn" onClick={() => p.onZoom(1.25)} title="Zoom in" aria-label="Zoom in">
         <Icon d="M5 10h10M10 5v10" />
       </button>
-      <span className="tb-sep" />
+      <span className="tb-sep tb-zoombtn" />
       <button
         className={`tb-btn tb-icon${open === 'grid' ? ' active' : ''}`}
         onClick={() => setOpen(open === 'grid' ? null : 'grid')}
@@ -71,6 +91,15 @@ export function Toolbar(p: Props) {
         aria-label="Snapping settings"
       >
         <Icon d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5h-3.2v6.5a1.8 1.8 0 0 1-3.6 0V3.5zM5 7h3.2M11.8 7H15" />
+      </button>
+      <button
+        className={`tb-btn tb-icon${open === 'sync' ? ' active' : ''}`}
+        onClick={() => setOpen(open === 'sync' ? null : 'sync')}
+        title="Sync"
+        aria-label="Sync"
+      >
+        <Icon d="M6 15h8.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 6 15z" />
+        {sync.code && <span className={`sync-dot s-${sync.status}`} />}
       </button>
       <button
         className={`tb-btn tb-icon${open === 'menu' ? ' active' : ''}`}
@@ -151,6 +180,8 @@ export function Toolbar(p: Props) {
           </div>
         </div>
       )}
+
+      {open === 'sync' && <SyncPanel />}
 
       {open === 'menu' && (
         <div className="popover popover-menu">

@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../types';
 import { colorHex, paletteFor } from '../themes';
+import { usePhotoUrl } from '../photos';
 
 interface Props {
   item: Item;
@@ -35,6 +36,12 @@ function tornClipPath(id: string): string {
   pts.push('calc(100% - 2px) 100%', '3px 100%');
   for (let i = steps - 1; i > 0; i--) pts.push(`${(rnd() * 7).toFixed(1)}px ${((i / steps) * 100).toFixed(1)}%`);
   return `polygon(${pts.join(', ')})`;
+}
+
+function PhotoImage({ imageId }: { imageId: string }) {
+  const url = usePhotoUrl(imageId);
+  if (!url) return <div className="photo-missing">Photo is syncing…</div>;
+  return <img src={url} alt="" draggable={false} />;
 }
 
 function autosize(el: HTMLTextAreaElement | null) {
@@ -243,6 +250,19 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     </button>
   );
 
+  if (item.kind === 'photo') {
+    return (
+      <div {...common} className={`item photo${selected ? ' selected' : ''}`}>
+        <div className="photo-frame" style={{ width: item.w, height: item.h }}>
+          <PhotoImage imageId={item.imageId} />
+        </div>
+        {deleteButton}
+        {rotateHandle}
+        {selected && <ResizeHandle item={item} zoom={zoom} onChange={onChange} />}
+      </div>
+    );
+  }
+
   if (item.kind === 'snippet') {
     return (
       <div {...common} className={`item snippet-wrap${selected ? ' selected' : ''}${editing ? ' editing' : ''}`}>
@@ -295,3 +315,38 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     </div>
   );
 });
+
+/** Bottom-right handle that scales a photo, keeping its shape. */
+function ResizeHandle({ item, zoom, onChange }: { item: Item; zoom: number; onChange: Props['onChange'] }) {
+  const start = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  return (
+    <button
+      className="item-resize"
+      title="Drag to resize"
+      aria-label="Resize"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, y: e.clientY, w: item.w, h: item.h };
+      }}
+      onPointerMove={(e) => {
+        const s0 = start.current;
+        if (!s0) return;
+        const r = (item.rotation * Math.PI) / 180;
+        const dx = (e.clientX - s0.x) / zoom;
+        const dy = (e.clientY - s0.y) / zoom;
+        // Distance moved along the photo's own diagonal, so it feels right when rotated.
+        const along = ((dx * Math.cos(r) + dy * Math.sin(r)) * s0.w + (-dx * Math.sin(r) + dy * Math.cos(r)) * s0.h) / Math.hypot(s0.w, s0.h);
+        const k = Math.max(60 / s0.w, (Math.hypot(s0.w, s0.h) + along) / Math.hypot(s0.w, s0.h));
+        onChange(item.id, { w: Math.round(s0.w * k), h: Math.round(s0.h * k) });
+      }}
+      onPointerUp={() => (start.current = null)}
+      onPointerCancel={() => (start.current = null)}
+    >
+      <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+        <path d="M6 13h7V6M13 13L4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
