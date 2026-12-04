@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GridSettings, GridTheme } from '../types';
+import type { GridSettings, GridTheme, SnapSettings } from '../types';
+import { ANCHORS, ANCHOR_NAMES } from '../snap';
 import { THEMES } from '../themes';
 
 interface Props {
   zoom: number;
   grid: GridSettings;
+  snap: SnapSettings;
+  onSnap: (patch: Partial<SnapSettings>) => void;
   onAddNote: () => void;
   onAddSnippet: () => void;
   onZoom: (factor: number) => void;
@@ -21,7 +24,7 @@ const Icon = ({ d }: { d: string }) => (
 );
 
 export function Toolbar(p: Props) {
-  const [open, setOpen] = useState<null | 'grid' | 'menu'>(null);
+  const [open, setOpen] = useState<null | 'grid' | 'snap' | 'menu'>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -60,6 +63,14 @@ export function Toolbar(p: Props) {
         aria-label="Grid settings"
       >
         <Icon d="M3 7h14M3 13h14M7 3v14M13 3v14" />
+      </button>
+      <button
+        className={`tb-btn tb-icon${open === 'snap' ? ' active' : ''}${p.snap.enabled ? ' on' : ''}`}
+        onClick={() => setOpen(open === 'snap' ? null : 'snap')}
+        title={p.snap.enabled ? 'Snapping is on' : 'Snapping is off'}
+        aria-label="Snapping settings"
+      >
+        <Icon d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5h-3.2v6.5a1.8 1.8 0 0 1-3.6 0V3.5zM5 7h3.2M11.8 7H15" />
       </button>
       <button
         className={`tb-btn tb-icon${open === 'menu' ? ' active' : ''}`}
@@ -101,6 +112,42 @@ export function Toolbar(p: Props) {
                 {n === 0 ? 'None' : n}
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {open === 'snap' && (
+        <div className="popover">
+          <label className="switch-row">
+            <span>
+              Snap to grid
+              <small>Hold Alt / Option while dragging to place freely</small>
+            </span>
+            <input type="checkbox" className="switch" checked={p.snap.enabled} onChange={(e) => p.onSnap({ enabled: e.target.checked })} />
+          </label>
+          <div className={p.snap.enabled ? '' : 'dimmed'}>
+            <div className="pop-label">Point that snaps</div>
+            <div className="anchor-row">
+              <div className="anchor-pad" role="radiogroup" aria-label="Point that snaps">
+                {ANCHORS.map((a) => (
+                  <button
+                    key={a}
+                    role="radio"
+                    aria-checked={p.snap.anchor === a}
+                    aria-label={ANCHOR_NAMES[a]}
+                    title={ANCHOR_NAMES[a]}
+                    className={`anchor-dot${p.snap.anchor === a ? ' active' : ''}`}
+                    onClick={() => p.onSnap({ anchor: a, enabled: true })}
+                  />
+                ))}
+              </div>
+              <div className="anchor-name">{ANCHOR_NAMES[p.snap.anchor]}</div>
+            </div>
+            <div className="pop-label">Snap to</div>
+            <div className="seg">
+              <button className={p.snap.to === 'minor' ? 'active' : ''} onClick={() => p.onSnap({ to: 'minor', enabled: true })}>Every square</button>
+              <button className={p.snap.to === 'major' ? 'active' : ''} onClick={() => p.onSnap({ to: 'major', enabled: true })} disabled={p.grid.majorEvery === 0}>Bold lines</button>
+            </div>
           </div>
         </div>
       )}

@@ -23,11 +23,21 @@ export interface GridSettings {
   strength: number; // 0..1 line visibility
 }
 
+/** Which point of an item lands on the grid: x and y as 0 (left/top), 0.5 (middle) or 1 (right/bottom). */
+export type SnapAnchor = 'tl' | 'tc' | 'tr' | 'ml' | 'c' | 'mr' | 'bl' | 'bc' | 'br';
+
+export interface SnapSettings {
+  enabled: boolean;
+  anchor: SnapAnchor;
+  to: 'minor' | 'major'; // every square, or bold lines only
+}
+
 /** Everything that is the user's data. This is what gets saved, synced and exported. */
 export interface NotebookDoc {
   version: 1;
   items: Record<string, Item>;
   grid: GridSettings;
+  snap: SnapSettings;
 }
 
 /** screen = world * zoom + (x, y) */

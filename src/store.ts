@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GridSettings, Item, ItemKind, NotebookDoc, Viewport } from './types';
+import type { GridSettings, Item, ItemKind, NotebookDoc, SnapSettings, Viewport } from './types';
 
 const DOC_KEY = 'notebook.doc.v1';
 const VIEW_KEY = 'notebook.view.v1';
 
 export const DEFAULT_GRID: GridSettings = { theme: 'midnight', size: 24, majorEvery: 5, strength: 0.5 };
+export const DEFAULT_SNAP: SnapSettings = { enabled: false, anchor: 'tl', to: 'minor' };
 
 function emptyDoc(): NotebookDoc {
-  return { version: 1, items: {}, grid: { ...DEFAULT_GRID } };
+  return { version: 1, items: {}, grid: { ...DEFAULT_GRID }, snap: { ...DEFAULT_SNAP } };
 }
 
 export function newId(): string {
@@ -36,7 +37,7 @@ export function normalizeDoc(raw: unknown): NotebookDoc | null {
       updatedAt: Number(it.updatedAt) || Date.now(),
     };
   }
-  return { version: 1, items, grid: { ...DEFAULT_GRID, ...(r.grid ?? {}) } };
+  return { version: 1, items, grid: { ...DEFAULT_GRID, ...(r.grid ?? {}) }, snap: { ...DEFAULT_SNAP, ...(r.snap ?? {}) } };
 }
 
 function load<T>(key: string): T | null {
@@ -124,9 +125,13 @@ export function useNotebook() {
     setDoc((d) => ({ ...d, grid: { ...d.grid, ...patch } }));
   }, []);
 
+  const setSnap = useCallback((patch: Partial<SnapSettings>) => {
+    setDoc((d) => ({ ...d, snap: { ...d.snap, ...patch } }));
+  }, []);
+
   const replaceDoc = useCallback((next: NotebookDoc) => setDoc(next), []);
 
-  return { doc, addItem, updateItem, bringToFront, deleteItem, setGrid, replaceDoc };
+  return { doc, addItem, updateItem, bringToFront, deleteItem, setGrid, setSnap, replaceDoc };
 }
 
 export function loadViewport(): Viewport {

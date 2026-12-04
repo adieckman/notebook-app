@@ -4,10 +4,11 @@ import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
 import { loadViewport, saveViewport, useNotebook } from './store';
 import { exportEverything, readImportFile } from './exportImport';
+import { snapPosition } from './snap';
 import type { ItemKind, Viewport } from './types';
 
 export function App() {
-  const { doc, addItem, updateItem, bringToFront, deleteItem, setGrid, replaceDoc } = useNotebook();
+  const { doc, addItem, updateItem, bringToFront, deleteItem, setGrid, setSnap, replaceDoc } = useNotebook();
   const [viewport, setViewport] = useState<Viewport>(loadViewport);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -27,6 +28,13 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  const snapRef = useRef({ snap: doc.snap, grid: doc.grid });
+  snapRef.current = { snap: doc.snap, grid: doc.grid };
+  const snapTo = useCallback((x: number, y: number, w: number, h: number) => {
+    const { snap, grid } = snapRef.current;
+    return snap.enabled ? snapPosition(x, y, w, h, snap, grid) : { x, y };
+  }, []);
+
   const create = useCallback(
     (kind: ItemKind, wx?: number, wy?: number) => {
       const v = vRef.current;
@@ -37,8 +45,14 @@ export function App() {
       const item = addItem(kind, cx - w / 2, cy - h / 2);
       setSelected(item.id);
       setEditing(item.id);
+      // Once it has rendered and has a real size, line it up with the grid.
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(`[data-id="${item.id}"]`);
+        if (!el || !snapRef.current.snap.enabled) return;
+        updateItem(item.id, snapTo(item.x, item.y, el.offsetWidth, el.offsetHeight));
+      });
     },
-    [addItem],
+    [addItem, updateItem, snapTo],
   );
 
   const onSelect = useCallback(
@@ -133,6 +147,7 @@ export function App() {
             onChange={updateItem}
             onDelete={onDelete}
             onStopEditing={stopEditing}
+            snapTo={snapTo}
           />
         ))}
       </Canvas>
@@ -147,6 +162,8 @@ export function App() {
       <Toolbar
         zoom={viewport.zoom}
         grid={doc.grid}
+        snap={doc.snap}
+        onSnap={setSnap}
         onAddNote={() => create('note')}
         onAddSnippet={() => create('snippet')}
         onZoom={zoomCenter}

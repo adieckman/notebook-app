@@ -10,6 +10,8 @@ interface Props {
   onChange: (id: string, patch: Partial<Item>) => void;
   onDelete: (id: string) => void;
   onStopEditing: () => void;
+  /** Returns where an item dropped at (x, y) with size (w, h) should land. */
+  snapTo: (x: number, y: number, w: number, h: number) => { x: number; y: number };
 }
 
 /** Small deterministic random so a snippet's torn edge never changes shape. */
@@ -40,14 +42,18 @@ function autosize(el: HTMLTextAreaElement | null) {
   el.style.height = el.scrollHeight + 'px';
 }
 
-export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing }: Props) {
+export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const snippetRef = useRef<HTMLInputElement>(null);
+  const snippetRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<'title' | 'body'>('body');
   const drag = useRef<{ id: number; sx: number; sy: number; ix: number; iy: number; moved: boolean } | null>(null);
 
-  useLayoutEffect(() => autosize(bodyRef.current), [item.body, item.kind]);
+  useLayoutEffect(() => {
+    autosize(bodyRef.current);
+    autosize(snippetRef.current);
+  }, [item.body, item.kind]);
 
   // Focus the field the user tapped when editing starts.
   useEffect(() => {
@@ -85,7 +91,12 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
       d.moved = true;
       onSelect(item.id, false);
     }
-    onChange(item.id, { x: d.ix + dx / zoom, y: d.iy + dy / zoom });
+    let x = d.ix + dx / zoom;
+    let y = d.iy + dy / zoom;
+    // Hold Alt/Option to place freely even when snapping is on.
+    const el = rootRef.current;
+    if (el && !e.altKey) ({ x, y } = snapTo(x, y, el.offsetWidth, el.offsetHeight));
+    onChange(item.id, { x, y });
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -96,7 +107,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape' || (item.kind === 'snippet' && e.key === 'Enter')) {
+    if (e.key === 'Escape') {
       e.preventDefault();
       (e.target as HTMLElement).blur();
       onStopEditing();
@@ -110,6 +121,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   const clip = useMemo(() => tornClipPath(item.id), [item.id]);
 
   const common = {
+    ref: rootRef,
     'data-id': item.id,
     onPointerDown,
     onPointerMove,
@@ -143,7 +155,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     return (
       <div {...common} className={`item snippet-wrap${selected ? ' selected' : ''}${editing ? ' editing' : ''}`}>
         <div className="snippet" style={{ clipPath: clip }}>
-          <input
+          <textarea
             ref={snippetRef}
             className="snippet-text"
             value={item.body}
@@ -151,7 +163,8 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
             spellCheck={false}
             readOnly={!editing}
             tabIndex={editing ? 0 : -1}
-            style={{ width: `${Math.max(8, item.body.length + 1)}ch` }}
+            rows={1}
+            style={{ width: `${Math.min(40, Math.max(8, ...item.body.split('\n').map((l) => l.length + 1)))}ch` }}
             onChange={(e) => onChange(item.id, { body: e.target.value })}
           />
         </div>
