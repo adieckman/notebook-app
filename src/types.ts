@@ -8,6 +8,7 @@ export interface Item {
   y: number;
   title: string; // notes only
   body: string;
+  color: string; // palette key, see themes.ts
   rotation: number; // degrees, used for the tape look on snippets
   z: number; // stacking order
   createdAt: number;

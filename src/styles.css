@@ -53,7 +53,7 @@ button { font: inherit; color: inherit; }
   width: 240px;
   min-height: 300px;
   padding: 14px 16px 18px;
-  background: var(--card);
+  background: var(--paper, var(--card));
   color: var(--card-ink);
   border-radius: 3px;
   box-shadow: 0 1px 1px rgba(0,0,0,.25), 0 8px 24px rgba(0, 6, 20, .45);
@@ -83,14 +83,14 @@ button { font: inherit; color: inherit; }
 .note input::placeholder, .note textarea::placeholder { color: rgba(29, 58, 143, .32); }
 
 /* ---------- snippet: a strip of torn beige tape ---------- */
-.snippet-wrap { filter: drop-shadow(0 2px 3px rgba(0, 6, 20, .45)); }
-.snippet-wrap.selected { filter: drop-shadow(0 0 1.5px var(--accent)) drop-shadow(0 0 1.5px var(--accent)) drop-shadow(0 3px 5px rgba(0,6,20,.5)); }
+.snippet-shadow { filter: drop-shadow(0 2px 3px rgba(0, 6, 20, .45)); }
+.snippet-wrap.selected .snippet-shadow { filter: drop-shadow(0 0 1.5px var(--accent)) drop-shadow(0 0 1.5px var(--accent)) drop-shadow(0 3px 5px rgba(0,6,20,.5)); }
 .snippet {
   padding: 7px 18px 6px;
   background:
     linear-gradient(to bottom, rgba(255,255,255,.22), rgba(255,255,255,0) 40%, rgba(0,0,0,.05)),
     repeating-linear-gradient(90deg, rgba(120, 90, 40, .045) 0 2px, transparent 2px 5px),
-    var(--tape);
+    var(--paper, var(--tape));
   color: var(--tape-ink);
   opacity: .96;
 }
@@ -270,3 +270,43 @@ button { font: inherit; color: inherit; }
 .anchor-dot:nth-child(n+7)::after { top: calc(100% - 4.5px); }
 .anchor-name { font-size: 14px; }
 .seg button:disabled { opacity: .4; cursor: default; }
+
+/* ---------- paper color ---------- */
+.item-color {
+  position: absolute;
+  right: -11px;
+  bottom: -11px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid #1a2a48;
+  box-shadow: 0 0 0 1.5px var(--accent), 0 2px 6px rgba(0,0,0,.4);
+  cursor: pointer;
+  padding: 0;
+  z-index: 2;
+}
+.item-palette {
+  position: absolute;
+  right: -11px;
+  top: calc(100% + 20px);
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  gap: 8px;
+  padding: 10px;
+  background: rgba(14, 24, 44, .95);
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0,4,14,.55);
+  z-index: 3;
+  cursor: default;
+}
+.palette-swatch {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.12);
+  transition: transform .1s;
+}
+.palette-swatch:hover { transform: scale(1.1); }
+.palette-swatch.active { box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 0 0 2px #0e182c, 0 0 0 4px var(--accent); }

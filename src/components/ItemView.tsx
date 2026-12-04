@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../types';
+import { colorHex, paletteFor } from '../themes';
 
 interface Props {
   item: Item;
@@ -179,8 +180,51 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     style: {
       transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotation}deg)`,
       zIndex: item.z,
+      ['--paper' as string]: colorHex(item.kind, item.color),
     } as React.CSSProperties,
   };
+
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    if (!selected) setPaletteOpen(false);
+  }, [selected]);
+  const palette = paletteFor(item.kind);
+  const current = palette.find((c) => c.key === item.color) ?? palette[0];
+  const colorControl = selected && (
+    <>
+      <button
+        className="item-color"
+        title="Paper color"
+        aria-label="Paper color"
+        aria-expanded={paletteOpen}
+        style={{ background: current.hex }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setPaletteOpen((o) => !o);
+        }}
+      />
+      {paletteOpen && (
+        <div className="item-palette" role="radiogroup" aria-label="Paper color" onPointerDown={(e) => e.stopPropagation()}>
+          {palette.map((c) => (
+            <button
+              key={c.key}
+              role="radio"
+              aria-checked={c.key === current.key}
+              aria-label={c.name}
+              title={c.name}
+              className={`palette-swatch${c.key === current.key ? ' active' : ''}`}
+              style={{ background: c.hex }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange(item.id, { color: c.key });
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
 
   const deleteButton = selected && (
     <button
@@ -202,6 +246,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   if (item.kind === 'snippet') {
     return (
       <div {...common} className={`item snippet-wrap${selected ? ' selected' : ''}${editing ? ' editing' : ''}`}>
+        <div className="snippet-shadow">
         <div className="snippet" style={{ clipPath: clip }}>
           <textarea
             ref={snippetRef}
@@ -216,8 +261,10 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
             onChange={(e) => onChange(item.id, { body: e.target.value })}
           />
         </div>
+        </div>
         {deleteButton}
         {rotateHandle}
+        {colorControl}
       </div>
     );
   }
@@ -244,6 +291,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
         onChange={(e) => onChange(item.id, { body: e.target.value })}
       />
       {deleteButton}
+      {colorControl}
     </div>
   );
 });
