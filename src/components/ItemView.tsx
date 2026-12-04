@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../types';
 
 interface Props {
@@ -120,6 +120,54 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
 
   const clip = useMemo(() => tornClipPath(item.id), [item.id]);
 
+  // Rotate handle: drag around the item's centre. Snaps to 0/45/90… within 4°, Shift for 15° steps.
+  const [rotating, setRotating] = useState(false);
+  const rotStart = useRef({ pointer: 0, item: 0 });
+  const angleTo = (e: React.PointerEvent) => {
+    const r = rootRef.current!.getBoundingClientRect();
+    return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+  };
+  const onRotateDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    rotStart.current = { pointer: angleTo(e), item: item.rotation };
+    setRotating(true);
+  };
+  const onRotateMove = (e: React.PointerEvent) => {
+    if (!rotating) return;
+    let a = rotStart.current.item + angleTo(e) - rotStart.current.pointer;
+    a = ((((a + 180) % 360) + 360) % 360) - 180;
+    if (e.shiftKey) a = Math.round(a / 15) * 15;
+    else {
+      const near = Math.round(a / 45) * 45;
+      if (Math.abs(a - near) < 4) a = near;
+    }
+    onChange(item.id, { rotation: Math.round(a * 10) / 10 });
+  };
+  const rotateHandle = selected && (
+    <>
+      <button
+        className="item-rotate"
+        title="Drag to rotate · double-click to straighten"
+        aria-label="Rotate"
+        onPointerDown={onRotateDown}
+        onPointerMove={onRotateMove}
+        onPointerUp={() => setRotating(false)}
+        onPointerCancel={() => setRotating(false)}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          onChange(item.id, { rotation: 0 });
+        }}
+      >
+        <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+          <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v2.8h-2.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {rotating && <div className="rotate-readout">{Math.round(item.rotation)}°</div>}
+    </>
+  );
+
   const common = {
     ref: rootRef,
     'data-id': item.id,
@@ -169,6 +217,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
           />
         </div>
         {deleteButton}
+        {rotateHandle}
       </div>
     );
   }

@@ -5,7 +5,7 @@
   --ui-muted: #8fa3c4;
   --accent: #8fb8ff;
   --card: #fbf8f1;
-  --card-ink: #14161a;
+  --card-ink: #1d3a8f; /* ballpoint blue */
   --card-rule: rgba(92, 132, 196, 0.28);
   --card-margin: rgba(214, 92, 92, 0.55);
   --tape: #e6d4ad;
@@ -80,7 +80,7 @@ button { font: inherit; color: inherit; }
   background-attachment: local !important;
   overflow: hidden;
 }
-.note input::placeholder, .note textarea::placeholder { color: rgba(20, 22, 26, .38); }
+.note input::placeholder, .note textarea::placeholder { color: rgba(29, 58, 143, .32); }
 
 /* ---------- snippet: a strip of torn beige tape ---------- */
 .snippet-wrap { filter: drop-shadow(0 2px 3px rgba(0, 6, 20, .45)); }
@@ -121,6 +121,48 @@ button { font: inherit; color: inherit; }
   z-index: 2;
 }
 .item-delete:hover { background: #a23c3c; }
+
+.item-rotate {
+  position: absolute;
+  left: 50%;
+  top: -40px;
+  width: 22px; height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: #1a2a48;
+  color: var(--accent);
+  display: grid; place-items: center;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 2px 6px rgba(0,0,0,.4);
+  z-index: 2;
+  padding: 0;
+}
+.item-rotate:active { cursor: grabbing; background: var(--accent); color: #0b1a33; }
+.item-rotate::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 100%;
+  width: 1.5px; height: 18px;
+  margin-left: -.75px;
+  background: var(--accent);
+  opacity: .7;
+}
+.rotate-readout {
+  position: absolute;
+  left: 50%; top: -72px;
+  transform: translateX(-50%);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* ---------- toolbar ---------- */
 .toolbar {

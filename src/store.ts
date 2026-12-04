@@ -88,7 +88,7 @@ export function useNotebook() {
       y,
       title: '',
       body: '',
-      rotation: kind === 'snippet' ? Math.round((Math.random() * 6 - 3) * 10) / 10 : 0,
+      rotation: 0,
       z: topZ(),
       createdAt: now,
       updatedAt: now,
