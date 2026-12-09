@@ -42,7 +42,7 @@ export function colorHex(kind: string, key: string): string {
 
 /** Folder colors. The first is the default. */
 export const FOLDER_COLORS = [
-  { key: 'manila', name: 'Manila', hex: '#e9cf8e' },
+  { key: 'manila', name: 'Manila', hex: '#f3c877' },
   { key: 'kraft', name: 'Kraft', hex: '#c9a37a' },
   { key: 'red', name: 'Brick', hex: '#d98b7a' },
   { key: 'rose', name: 'Rose', hex: '#e6a7b8' },

@@ -254,6 +254,12 @@ export function App() {
         return it.dataset.id!;
       }
     }
+    // Dragged off the open folder's paper: it goes back onto the desk the folder sits on.
+    const paper = folderRef.current ? document.querySelector('.open-folder') : null;
+    if (paper) {
+      const r = paper.getBoundingClientRect();
+      if (pt.x < r.left || pt.x > r.right || pt.y < r.top || pt.y > r.bottom) return 'desk:';
+    }
     return null;
   }, []);
 
@@ -274,6 +280,18 @@ export function App() {
       const items = store.get().items;
       const it = items[id];
       if (!it) return false;
+      if (target === 'desk:') {
+        // Keep it exactly where it was let go: the desk is drawn offset by the folder's center.
+        const f = items[folderRef.current];
+        if (!f) return false;
+        const desk = effectiveParent(items, f);
+        store.updateItem(id, { parent: desk, x: it.x + f.x + 100, y: it.y + f.y + 75 });
+        store.bringToFront(id);
+        setSelected(null);
+        setEditing(null);
+        setToast(`Moved to ${desk ? items[desk]?.title.trim() || 'the folder' : 'the main canvas'}.`);
+        return true;
+      }
       if (dest === '') {
         // Back out to the main canvas or a parent folder: land next to the folder it came from.
         const from = folderPath(items, folderRef.current).find((f) => f.parent === dest) ?? items[folderRef.current];
@@ -367,7 +385,11 @@ export function App() {
         .filter((it) => it.id !== openF.id && effectiveParent(doc.items, it) === effectiveParent(doc.items, openF))
         .sort((a, b) => a.z - b.z)
     : [];
-  const sheet = openF ? sheetRect(items) : null;
+  // The open folder's paper keeps its size while you move things around; it only grows to fit new items.
+  const sheetKey = openF ? `${openF.id}:${items.length}` : '';
+  const sheetMemo = useRef<{ key: string; rect: Rect } | null>(null);
+  if (openF && sheetMemo.current?.key !== sheetKey) sheetMemo.current = { key: sheetKey, rect: sheetRect(items) };
+  const sheet = openF ? sheetMemo.current!.rect : null;
 
   return (
     <div className="app">
@@ -413,7 +435,7 @@ export function App() {
                 />
               ))}
             </div>
-            <div className="desk-dim" />
+            <div className={`desk-dim${dropOn === 'desk:' ? ' drop-out' : ''}`} />
             <div
               key={'sheet' + openF.id}
               className="open-folder"
@@ -447,7 +469,7 @@ export function App() {
             onOpen={goTo}
             childCount={childCounts[it.id] ?? 0}
             dropTarget={dropOn === it.id}
-            shrink={dragging === it.id && dropOn !== null}
+            shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:'}
           />
         ))}
         </div>
