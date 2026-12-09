@@ -48,7 +48,7 @@ interface Props {
   grid: GridSettings;
   viewport: Viewport;
   onViewport: (v: Viewport | ((v: Viewport) => Viewport)) => void;
-  onBackgroundTap: () => void;
+  onBackgroundTap: (worldX: number, worldY: number) => void;
   onBackgroundDoubleTap: (worldX: number, worldY: number) => void;
   children: ReactNode;
 }
@@ -126,14 +126,16 @@ export function Canvas({ grid, viewport, onViewport, onBackgroundTap, onBackgrou
   const onPointerUp = (e: React.PointerEvent) => {
     const had = pointers.current.delete(e.pointerId);
     if (!had || pointers.current.size > 0 || moved.current) return;
-    onBackgroundTap();
+    const r = ref.current!.getBoundingClientRect();
+    const v = vRef.current;
+    const wx = (e.clientX - r.left - v.x) / v.zoom;
+    const wy = (e.clientY - r.top - v.y) / v.zoom;
+    onBackgroundTap(wx, wy);
     // Double tap / double click on empty space creates a note there.
     const now = performance.now();
     const lt = lastTap.current;
     if (now - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 20) {
-      const r = ref.current!.getBoundingClientRect();
-      const v = vRef.current;
-      onBackgroundDoubleTap((e.clientX - r.left - v.x) / v.zoom, (e.clientY - r.top - v.y) / v.zoom);
+      onBackgroundDoubleTap(wx, wy);
       lastTap.current = { t: 0, x: 0, y: 0 };
     } else {
       lastTap.current = { t: now, x: e.clientX, y: e.clientY };

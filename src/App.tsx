@@ -7,7 +7,7 @@ import { colorHex } from './themes';
 import { exportEverything, readImportFile } from './exportImport';
 import { preparePhoto, putPhoto } from './photos';
 import { snapPosition } from './snap';
-import type { ItemKind, Viewport } from './types';
+import type { Item, ItemKind, Viewport } from './types';
 import { redeemLinkCode, useSync } from './sync';
 
 const PHOTO_WIDTH = 320;
@@ -46,6 +46,7 @@ export function App() {
   }, []);
 
   const vRef = useRef(viewport);
+  const closedAt = useRef(0);
   vRef.current = viewport;
 
   useEffect(() => {
@@ -61,9 +62,22 @@ export function App() {
   });
 
   const openFolder = useCallback((id: string) => {
-    saveViewport(vRef.current, folderRef.current);
+    const v = vRef.current;
+    const from = folderRef.current;
+    saveViewport(v, from);
+    const items = store.get().items;
+    const target = items[id];
+    const current = items[from];
+    // Keep the desk still: opening a folder centers its paper where the closed folder sat,
+    // and closing it puts the closed folder back where the paper was.
+    if (target && effectiveParent(items, target) === from) {
+      setViewport({ zoom: v.zoom, x: v.x + (target.x + 100) * v.zoom, y: v.y + (target.y + 75) * v.zoom });
+    } else if (current && effectiveParent(items, current) === id) {
+      setViewport({ zoom: v.zoom, x: v.x - (current.x + 100) * v.zoom, y: v.y - (current.y + 75) * v.zoom });
+    } else {
+      setViewport(loadViewport(id));
+    }
     setFolder(id);
-    setViewport(loadViewport(id));
     setSelected(null);
     setEditing(null);
     try {
@@ -306,18 +320,71 @@ export function App() {
   for (const it of Object.values(doc.items)) if (it.parent) childCounts[it.parent] = (childCounts[it.parent] ?? 0) + 1;
   const path = folderPath(doc.items, folder);
 
+  // An open folder lies open on the desk it came from: that desk stays visible (dimmed) behind it,
+  // with the folder's own (0,0) sitting where the closed folder was.
+  const openF = folder ? doc.items[folder] : undefined;
+  const deskItems = openF
+    ? Object.values(doc.items)
+        .filter((it) => it.id !== openF.id && effectiveParent(doc.items, it) === effectiveParent(doc.items, openF))
+        .sort((a, b) => a.z - b.z)
+    : [];
+  const sheet = openF ? sheetRect(items) : null;
+
   return (
     <div className="app">
       <Canvas
         grid={doc.grid}
         viewport={viewport}
         onViewport={setViewport}
-        onBackgroundTap={() => {
+        onBackgroundTap={(x, y) => {
           setSelected(null);
           setEditing(null);
+          // Tapping the desk outside an open folder closes it.
+          if (openF && sheet && !inside(sheet, x, y)) {
+            closedAt.current = performance.now();
+            openFolder(effectiveParent(doc.items, openF));
+          }
         }}
-        onBackgroundDoubleTap={(x, y) => create('note', x, y)}
+        onBackgroundDoubleTap={(x, y) => {
+          if (performance.now() - closedAt.current < 500) return;
+          create('note', x, y);
+        }}
       >
+        {openF && sheet && (
+          <>
+            <div className="desk-under" style={{ transform: `translate(${-(openF.x + 100)}px, ${-(openF.y + 75)}px)` }}>
+              {deskItems.map((it) => (
+                <ItemView
+                  key={it.id}
+                  item={it}
+                  zoom={viewport.zoom}
+                  selected={false}
+                  editing={false}
+                  onSelect={noop}
+                  onChange={noop}
+                  onDelete={noop}
+                  onStopEditing={noop}
+                  snapTo={(x, y) => ({ x, y })}
+                  onDragOver={noop}
+                  onDropAt={() => false}
+                  onOpen={noop}
+                  childCount={childCounts[it.id] ?? 0}
+                  dropTarget={false}
+                  shrink={false}
+                />
+              ))}
+            </div>
+            <div className="desk-dim" />
+            <div
+              key={'sheet' + openF.id}
+              className="open-folder"
+              style={{ left: sheet.x, top: sheet.y, width: sheet.w, height: sheet.h, ['--paper' as string]: colorHex('folder', openF.color) }}
+            >
+              <div className="open-folder-tab">{openF.title.trim() || 'Untitled folder'}</div>
+            </div>
+          </>
+        )}
+        <div className="layer" key={'layer' + folder}>
         {items.map((it) => (
           <ItemView
             key={it.id}
@@ -338,6 +405,7 @@ export function App() {
             shrink={dragging === it.id && dropOn !== null}
           />
         ))}
+        </div>
       </Canvas>
 
       {path.length > 0 && (
@@ -447,4 +515,25 @@ export function App() {
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
+}
+
+const noop = () => {};
+
+type Rect = { x: number; y: number; w: number; h: number };
+const inside = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+/** The open folder's paper: at least a comfortable size around (0,0), growing to hold everything inside. */
+function sheetRect(items: Item[]): Rect {
+  let x0 = -380, y0 = -260, x1 = 380, y1 = 260;
+  const pad = 48;
+  for (const it of items) {
+    const [w, h] =
+      it.kind === 'note' ? [240, 300]
+      : it.kind === 'folder' ? [200, 150]
+      : it.kind === 'photo' ? [(it.w || 320) + 24, (it.h || 240) + 24]
+      : [Math.max(it.w, 160), Math.max(it.h, 40)];
+    x0 = Math.min(x0, it.x - pad); y0 = Math.min(y0, it.y - pad);
+    x1 = Math.max(x1, it.x + w + pad); y1 = Math.max(y1, it.y + h + pad);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
