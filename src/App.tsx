@@ -7,6 +7,7 @@ import { exportEverything, readImportFile } from './exportImport';
 import { preparePhoto, putPhoto } from './photos';
 import { snapPosition } from './snap';
 import type { ItemKind, Viewport } from './types';
+import { redeemLinkCode, useSync } from './sync';
 
 const PHOTO_WIDTH = 320;
 
@@ -17,6 +18,21 @@ export function App() {
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestore, setConfirmRestore] = useState<null | { name: string; apply: () => Promise<void>; count: number }>(null);
+
+  const sync = useSync();
+
+  // Opened from a "link a device" QR code: link automatically.
+  useEffect(() => {
+    const m = location.hash.match(/^#link=(\d{6})$/);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (sync.code || sync.status === 'unconfigured') return;
+    setToast('Linking this device…');
+    redeemLinkCode(m[1])
+      .then(() => setToast('Linked. Your notes are syncing.'))
+      .catch((e) => setToast((e as Error).message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const vRef = useRef(viewport);
   vRef.current = viewport;

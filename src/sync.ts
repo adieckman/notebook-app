@@ -244,3 +244,26 @@ export function syncNow() {
 
 if (configured && saved && typeof window !== 'undefined') startLoop();
 
+
+/** On a synced device: get a 6-digit code (valid 10 minutes) for linking another device. */
+export async function createLinkCode(): Promise<string> {
+  if (!saved) throw new Error('Sync is not on.');
+  await ensureSession();
+  const { data, error } = await client().rpc('create_link_code', { p_code: saved.code });
+  if (error) throw new Error(error.message);
+  return String(data);
+}
+
+/** On a new device: trade a 6-digit code for the notebook, then start syncing. */
+export async function redeemLinkCode(pin: string) {
+  if (!configured) throw new Error('Sync is not set up yet.');
+  await ensureSession();
+  const { data, error } = await client().rpc('redeem_link_code', { p_pin: pin });
+  if (error) throw new Error(error.message);
+  await joinCode(String(data));
+}
+
+/** Address a phone camera can open to link itself. */
+export function linkUrl(pin: string) {
+  return `${location.origin}${location.pathname}#link=${pin}`;
+}
