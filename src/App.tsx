@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, zoomAround } from './components/Canvas';
+import { PenLayer } from './components/PenLayer';
+import { absoluteStrokes, isNear, packStrokes, PEN_COLORS, PEN_SIZES, penHex, type Stroke } from './drawing';
 import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
 import { effectiveParent, folderPath, loadViewport, newId, saveViewport, store, useDoc } from './store';
@@ -47,6 +49,53 @@ export function App() {
 
   const vRef = useRef(viewport);
   const closedAt = useRef(0);
+  const penRef = useRef(false);
+
+  // Drawing: strokes drawn near each other become one drawing; undo walks back this pen session.
+  const [pen, setPen] = useState<{ on: boolean; color: string; size: number }>(() => {
+    try { return { on: false, ...JSON.parse(localStorage.getItem('notebook.pen.v1') || '{}') }; } catch { return { on: false, color: 'chalk', size: 0 }; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('notebook.pen.v1', JSON.stringify({ color: pen.color ?? 'chalk', size: pen.size ?? 0 })); } catch { /* ignore */ }
+  }, [pen.color, pen.size]);
+  penRef.current = pen.on;
+  const activeDrawing = useRef<string | null>(null);
+  const undoStack = useRef<{ id: string; prev?: Partial<Item> }[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  const togglePen = useCallback(() => {
+    setPen((p) => ({ ...p, on: !p.on }));
+    activeDrawing.current = null;
+    undoStack.current = [];
+    setUndoCount(0);
+    setSelected(null);
+    setEditing(null);
+  }, []);
+  const onStroke = useCallback((s: Stroke) => {
+    const items = store.get().items;
+    const active = activeDrawing.current ? items[activeDrawing.current] : undefined;
+    if (active && active.kind === 'drawing' && active.parent === folderRef.current && isNear(active, s)) {
+      undoStack.current.push({ id: active.id, prev: { x: active.x, y: active.y, w: active.w, h: active.h, body: active.body } });
+      store.updateItem(active.id, packStrokes([...absoluteStrokes(active), s]));
+    } else {
+      const it = store.addItem('drawing', 0, 0, { parent: folderRef.current, ...packStrokes([s]) });
+      activeDrawing.current = it.id;
+      undoStack.current.push({ id: it.id });
+    }
+    setUndoCount(undoStack.current.length);
+  }, []);
+  const undoStroke = useCallback(() => {
+    const last = undoStack.current.pop();
+    setUndoCount(undoStack.current.length);
+    if (!last) return;
+    if (last.prev) store.updateItem(last.id, last.prev);
+    else {
+      store.deleteItem(last.id);
+      if (activeDrawing.current === last.id) {
+        const prev = undoStack.current[undoStack.current.length - 1];
+        activeDrawing.current = prev?.id ?? null;
+      }
+    }
+  }, []);
   vRef.current = viewport;
 
   useEffect(() => {
@@ -224,7 +273,7 @@ export function App() {
   const onSelect = useCallback((id: string, edit: boolean) => {
     const it = store.get().items[id];
     setSelected(id);
-    setEditing(edit && it?.kind !== 'photo' ? id : null);
+    setEditing(edit && it?.kind !== 'photo' && it?.kind !== 'drawing' ? id : null);
     store.bringToFront(id);
   }, []);
 
@@ -331,7 +380,11 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      if (penRef.current && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoStroke(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'p' || e.key === 'P') { e.preventDefault(); togglePen(); return; }
+      if (penRef.current && e.key === 'Escape') { togglePen(); return; }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); create('note'); }
       else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); create('folder'); }
       else if (e.key === 's' || e.key === 'S') { e.preventDefault(); create('snippet'); }
@@ -344,7 +397,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [create, onDelete, selected, goTo]);
+  }, [create, onDelete, selected, goTo, togglePen, undoStroke]);
 
   const zoomCenter = (factor: number) =>
     setViewport((v) => zoomAround(v, window.innerWidth / 2, window.innerHeight / 2, factor));
@@ -406,6 +459,15 @@ export function App() {
             goTo(effectiveParent(doc.items, openF));
           }
         }}
+        overlay={pen.on && (
+          <PenLayer
+            viewport={viewport}
+            onViewport={setViewport}
+            color={pen.color ?? 'chalk'}
+            size={PEN_SIZES[pen.size ?? 0] ?? PEN_SIZES[0]}
+            onStroke={onStroke}
+          />
+        )}
         onBackgroundDoubleTap={(x, y) => {
           if (performance.now() - closedAt.current < 500) return;
           create('note', x, y);
@@ -524,7 +586,39 @@ export function App() {
         onGrid={store.setGrid}
         onExport={() => exportEverything(store.get()).catch(() => setToast('Export failed.'))}
         onImport={onImport}
+        penOn={pen.on}
+        onPen={togglePen}
       />
+
+      {pen.on && (
+        <div className="pen-palette" onPointerDown={(e) => e.stopPropagation()}>
+          {PEN_COLORS.map((c) => (
+            <button
+              key={c.key}
+              className={`pen-color${(pen.color ?? 'chalk') === c.key ? ' on' : ''}`}
+              style={{ background: c.hex }}
+              title={c.name}
+              aria-label={c.name}
+              onClick={() => setPen((p) => ({ ...p, color: c.key }))}
+            />
+          ))}
+          <span className="tb-sep" />
+          {PEN_SIZES.map((s, i) => (
+            <button
+              key={s}
+              className={`pen-size${(pen.size ?? 0) === i ? ' on' : ''}`}
+              title={i === 0 ? 'Fine' : 'Bold'}
+              aria-label={i === 0 ? 'Fine pen' : 'Bold pen'}
+              onClick={() => setPen((p) => ({ ...p, size: i }))}
+            >
+              <span style={{ width: s + 3, height: s + 3, background: penHex(pen.color ?? 'chalk') }} />
+            </button>
+          ))}
+          <span className="tb-sep" />
+          <button className="pen-text" onClick={undoStroke} disabled={!undoCount} title="Undo last stroke (⌘Z)">Undo</button>
+          <button className="pen-text pen-done" onClick={togglePen}>Done</button>
+        </div>
+      )}
 
       {confirmRestore && (
         <div className="modal-backdrop" onPointerDown={(e) => e.stopPropagation()}>
@@ -595,6 +689,7 @@ function sheetRect(items: Item[]): Rect {
       it.kind === 'note' ? [240, 300]
       : it.kind === 'folder' ? [200, 150]
       : it.kind === 'photo' ? [(it.w || 320) + 24, (it.h || 240) + 24]
+      : it.kind === 'drawing' ? [it.w, it.h]
       : [Math.max(it.w, 160), Math.max(it.h, 40)];
     x0 = Math.min(x0, it.x - pad); y0 = Math.min(y0, it.y - pad);
     x1 = Math.max(x1, it.x + w + pad); y1 = Math.max(y1, it.y + h + pad);

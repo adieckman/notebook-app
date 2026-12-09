@@ -556,3 +556,27 @@ button { font: inherit; color: inherit; }
   color: color-mix(in srgb, var(--card-ink) 60%, var(--paper, #f3c877));
   animation: desk-fade .3s ease-out .15s backwards;
 }
+
+/* ---------- drawing ---------- */
+.pen-layer { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; }
+.pen-live { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* A drawing only catches taps on its ink, so notes under a circled area stay tappable. */
+.item.drawing { pointer-events: none; }
+.item.drawing.selected { pointer-events: auto; outline: 1.5px dashed var(--accent); outline-offset: 6px; border-radius: 4px; }
+.item.drawing .item-delete { pointer-events: auto; }
+.drawing-svg { display: block; overflow: visible; }
+.drawing-svg path { pointer-events: all; stroke: transparent; stroke-width: 14px; cursor: grab; }
+.pen-palette {
+  position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 20;
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+  background: var(--ui-bg, rgba(14, 22, 40, .92)); border: 1px solid var(--ui-border); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.pen-color { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); cursor: pointer; padding: 0; flex: none; }
+.pen-color.on { box-shadow: 0 0 0 2px var(--accent); border-color: rgba(0,0,0,.35); }
+.pen-size { width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; flex: none; }
+.pen-size span { border-radius: 50%; display: block; }
+.pen-size.on { background: rgba(160, 190, 240, .16); }
+.pen-text { border: 0; background: transparent; color: var(--ui-text); font-size: 13px; font-weight: 600; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.pen-text:disabled { opacity: .35; cursor: default; }
+.pen-done { color: var(--accent); }

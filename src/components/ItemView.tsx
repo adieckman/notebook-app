@@ -1,3 +1,4 @@
+import { parseStrokes, penHex, strokePath } from '../drawing';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../types';
 import { colorHex, paletteFor } from '../themes';
@@ -58,6 +59,15 @@ function autosize(el: HTMLTextAreaElement | null) {
   el.style.height = '0px';
   el.style.height = el.scrollHeight + 'px';
 }
+
+const DrawingSvg = memo(function DrawingSvg({ item }: { item: Item }) {
+  const paths = useMemo(() => parseStrokes(item.body).map((s) => ({ d: strokePath(s), fill: penHex(s.c) })), [item.body]);
+  return (
+    <svg className="drawing-svg" width={item.w} height={item.h} viewBox={`0 0 ${item.w} ${item.h}`}>
+      {paths.map((p, i) => <path key={i} d={p.d} fill={p.fill} />)}
+    </svg>
+  );
+});
 
 export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
@@ -223,7 +233,8 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     onKeyDown,
     style: {
       transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotation}deg)`,
-      zIndex: item.z,
+      // Ink sits above notes like annotations; it only catches taps on the lines themselves.
+      zIndex: item.kind === 'drawing' ? item.z + 1_000_000 : item.z,
       transformOrigin: shrink ? `${grab.current.x}px ${grab.current.y}px` : undefined,
       ['--paper' as string]: colorHex(item.kind, item.color),
     } as React.CSSProperties,
@@ -336,6 +347,15 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
         )}
         {deleteButton}
         {colorControl}
+      </div>
+    );
+  }
+
+  if (item.kind === 'drawing') {
+    return (
+      <div {...common} className={`item drawing${selected ? ' selected' : ''}`} style={{ ...common.style, width: item.w, height: item.h }}>
+        <DrawingSvg item={item} />
+        {deleteButton}
       </div>
     );
   }

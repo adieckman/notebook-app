@@ -51,9 +51,10 @@ interface Props {
   onBackgroundTap: (worldX: number, worldY: number) => void;
   onBackgroundDoubleTap: (worldX: number, worldY: number) => void;
   children: ReactNode;
+  overlay?: ReactNode;
 }
 
-export function Canvas({ grid, viewport, onViewport, onBackgroundTap, onBackgroundDoubleTap, children }: Props) {
+export function Canvas({ grid, viewport, onViewport, onBackgroundTap, onBackgroundDoubleTap, children, overlay }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const vRef = useRef(viewport);
   vRef.current = viewport;
@@ -158,6 +159,7 @@ export function Canvas({ grid, viewport, onViewport, onBackgroundTap, onBackgrou
       >
         {children}
       </div>
+      {overlay}
     </div>
   );
 }
