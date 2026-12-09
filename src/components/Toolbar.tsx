@@ -93,14 +93,13 @@ export function Toolbar(p: Props) {
         <Icon d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5h-3.2v6.5a1.8 1.8 0 0 1-3.6 0V3.5zM5 7h3.2M11.8 7H15" />
       </button>
       <button
-        className={`tb-btn tb-sync${open === 'sync' ? ' active' : ''}`}
+        className={`tb-btn tb-icon${open === 'sync' ? ' active' : ''}`}
         onClick={() => setOpen(open === 'sync' ? null : 'sync')}
         title="Sync"
         aria-label="Sync"
       >
         <Icon d="M6 15h8.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 6 15z" />
         {sync.code && <span className={`sync-dot s-${sync.status}`} />}
-        <span className="tb-label">Sync</span>
       </button>
       <button
         className={`tb-btn tb-icon${open === 'menu' ? ' active' : ''}`}
