@@ -548,3 +548,11 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .open-folder, .layer > .item, .desk-dim, .desk-under, .layer { animation: none !important; }
 }
+
+/* printed right on the open folder's paper, so it stays centered on it as you pan and zoom */
+.open-folder-empty {
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-160%);
+  text-align: center; font-size: 18px; font-weight: 600;
+  color: color-mix(in srgb, var(--card-ink) 60%, var(--paper, #f3c877));
+  animation: desk-fade .3s ease-out .15s backwards;
+}

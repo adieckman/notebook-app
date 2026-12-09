@@ -448,6 +448,7 @@ export function App() {
               }}
             >
               <div className="open-folder-tab">{openF.title.trim() || 'Untitled folder'}</div>
+              {items.length === 0 && <div className="open-folder-empty">This folder is empty.</div>}
             </div>
           </>
         )}
@@ -502,14 +503,10 @@ export function App() {
         </nav>
       )}
 
-      {items.length === 0 && (
+      {items.length === 0 && !folder && (
         <div className="empty-hint">
-          <div className="empty-title">{folder ? 'This folder is empty' : 'Your canvas is empty'}</div>
-          <div>
-            {folder
-              ? 'Add notes here, or drag them onto a folder to file them. Drag onto Home above to move something back out.'
-              : 'Double-tap anywhere for a note, paste a photo, or use the buttons below.'}
-          </div>
+          <div className="empty-title">Your canvas is empty</div>
+          <div>Double-tap anywhere for a note, paste a photo, or use the buttons below.</div>
         </div>
       )}
 
