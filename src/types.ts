@@ -1,9 +1,10 @@
-export type ItemKind = 'note' | 'snippet' | 'photo';
+export type ItemKind = 'note' | 'snippet' | 'photo' | 'folder';
 
 /** A thing placed on the canvas. Positions are in world units (zoom 1 = 1px). */
 export interface Item {
   id: string;
   kind: ItemKind;
+  parent: string; // id of the folder this item is in, '' for the main canvas
   x: number;
   y: number;
   title: string; // notes only

@@ -1,6 +1,6 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 import type { NotebookDoc } from './types';
-import { normalizeDoc } from './store';
+import { folderPath, normalizeDoc } from './store';
 import { extFor, getPhoto } from './photos';
 
 function toMarkdown(doc: NotebookDoc): string {
@@ -11,10 +11,14 @@ function toMarkdown(doc: NotebookDoc): string {
   const date = (t: number) => new Date(t).toISOString().slice(0, 10);
   let md = `# My notebook\n\nExported ${new Date().toLocaleString()}\n\n## Notes\n\n`;
   for (const n of notes) {
-    md += `### ${n.title.trim() || '(untitled)'}\n\n_${date(n.createdAt)}_\n\n${n.body.trim()}\n\n`;
+    const where = folderPath(doc.items, n.parent).map((f) => f.title.trim() || 'Untitled folder').join(' / ');
+    md += `### ${n.title.trim() || '(untitled)'}\n\n_${date(n.createdAt)}${where ? ` · in ${where}` : ''}_\n\n${n.body.trim()}\n\n`;
   }
   md += `## Snippets\n\n`;
-  for (const s of snippets) md += `- ${s.body.trim().replace(/\n/g, ' / ') || '(empty)'}\n`;
+  for (const s of snippets) {
+    const where = folderPath(doc.items, s.parent).map((f) => f.title.trim() || 'Untitled folder').join(' / ');
+    md += `- ${s.body.trim().replace(/\n/g, ' / ') || '(empty)'}${where ? ` _(in ${where})_` : ''}\n`;
+  }
   if (photos.length) {
     md += `\n## Photos\n\n`;
     for (const p of photos) md += `- photos/${p.imageId} (${date(p.createdAt)})\n`;

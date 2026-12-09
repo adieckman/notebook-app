@@ -31,11 +31,23 @@ export const TAPE_COLORS = [
   { key: 'masking', name: 'Masking', hex: '#efece4' },
 ] as const;
 
-export function paletteFor(kind: string) {
-  return kind === 'note' ? NOTE_COLORS : TAPE_COLORS;
+export function paletteFor(kind: string): readonly { key: string; name: string; hex: string }[] {
+  return kind === 'note' ? NOTE_COLORS : kind === 'folder' ? FOLDER_COLORS : TAPE_COLORS;
 }
 
 export function colorHex(kind: string, key: string): string {
   const p = paletteFor(kind);
   return (p.find((c) => c.key === key) ?? p[0]).hex;
 }
+
+/** Folder colors. The first is the default. */
+export const FOLDER_COLORS = [
+  { key: 'manila', name: 'Manila', hex: '#e9cf8e' },
+  { key: 'kraft', name: 'Kraft', hex: '#c9a37a' },
+  { key: 'red', name: 'Brick', hex: '#d98b7a' },
+  { key: 'rose', name: 'Rose', hex: '#e6a7b8' },
+  { key: 'lilac', name: 'Lilac', hex: '#b9a8de' },
+  { key: 'blue', name: 'Blue', hex: '#93b6dc' },
+  { key: 'green', name: 'Green', hex: '#9fcaa6' },
+  { key: 'slate', name: 'Slate', hex: '#a9b3c2' },
+] as const;

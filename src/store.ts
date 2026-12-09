@@ -19,10 +19,11 @@ export function newId(): string {
 }
 
 export function normalizeItem(id: string, it: Partial<Item> | null | undefined): Item | null {
-  if (!it || (it.kind !== 'note' && it.kind !== 'snippet' && it.kind !== 'photo')) return null;
+  if (!it || !['note', 'snippet', 'photo', 'folder'].includes(it.kind as string)) return null;
   return {
     id,
-    kind: it.kind,
+    kind: it.kind as Item['kind'],
+    parent: String(it.parent ?? ''),
     x: Number(it.x) || 0,
     y: Number(it.y) || 0,
     title: String(it.title ?? ''),
@@ -123,7 +124,7 @@ export const store = {
   addItem(kind: ItemKind, x: number, y: number, extra: Partial<Item> = {}): Item {
     const now = Date.now();
     const item: Item = {
-      id: newId(), kind, x, y, title: '', body: '', color: '', imageId: '', w: 0, h: 0,
+      id: newId(), kind, parent: '', x, y, title: '', body: '', color: '', imageId: '', w: 0, h: 0,
       rotation: 0, z: topZ(), createdAt: now, updatedAt: now, ...extra,
     };
     commit({ ...doc, items: { ...doc.items, [item.id]: item } }, [item.id]);
@@ -142,6 +143,24 @@ export const store = {
     const z = topZ();
     if (cur.z === z - 1 && Object.values(doc.items).filter((i) => i.z === cur.z).length === 1) return;
     store.updateItem(id, { z });
+  },
+
+  /** Delete a folder; whatever was inside moves out to where the folder was. */
+  deleteFolder(id: string) {
+    const f = doc.items[id];
+    if (!f || f.kind !== 'folder') return;
+    const now = Date.now();
+    const items = { ...doc.items };
+    const changed = [id];
+    let i = 0;
+    for (const it of Object.values(doc.items)) {
+      if (it.parent !== id) continue;
+      items[it.id] = { ...it, parent: f.parent, x: f.x + 30 * (i % 8), y: f.y + 30 * (i % 8), updatedAt: now };
+      changed.push(it.id);
+      i++;
+    }
+    delete items[id];
+    commit({ ...doc, items, deleted: { ...doc.deleted, [id]: now } }, changed);
   },
 
   deleteItem(id: string) {
@@ -242,12 +261,30 @@ export function useDoc(): NotebookDoc {
   return useSyncExternalStore(store.subscribe, store.get);
 }
 
-export function loadViewport(): Viewport {
-  const v = load<Viewport>(VIEW_KEY);
+export function loadViewport(folder = ''): Viewport {
+  const v = load<Viewport>(folder ? `${VIEW_KEY}.${folder}` : VIEW_KEY);
   if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && v.zoom > 0) return v;
   return { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 };
 }
 
-export function saveViewport(v: Viewport) {
-  save(VIEW_KEY, v);
+export function saveViewport(v: Viewport, folder = '') {
+  save(folder ? `${VIEW_KEY}.${folder}` : VIEW_KEY, v);
+}
+
+/** The folder chain from the main canvas down to `id` (empty for the main canvas). */
+export function folderPath(items: Record<string, Item>, id: string): Item[] {
+  const path: Item[] = [];
+  const seen = new Set<string>();
+  let cur = items[id];
+  while (cur && cur.kind === 'folder' && !seen.has(cur.id)) {
+    path.unshift(cur);
+    seen.add(cur.id);
+    cur = items[cur.parent];
+  }
+  return path;
+}
+
+/** Where an item really lives: its folder, or the main canvas if that folder is gone. */
+export function effectiveParent(items: Record<string, Item>, it: Item): string {
+  return it.parent && items[it.parent]?.kind === 'folder' ? it.parent : '';
 }

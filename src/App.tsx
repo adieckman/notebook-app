@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, zoomAround } from './components/Canvas';
 import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
-import { loadViewport, newId, saveViewport, store, useDoc } from './store';
+import { effectiveParent, folderPath, loadViewport, newId, saveViewport, store, useDoc } from './store';
+import { colorHex } from './themes';
 import { exportEverything, readImportFile } from './exportImport';
 import { preparePhoto, putPhoto } from './photos';
 import { snapPosition } from './snap';
@@ -13,7 +14,17 @@ const PHOTO_WIDTH = 320;
 
 export function App() {
   const doc = useDoc();
-  const [viewport, setViewport] = useState<Viewport>(loadViewport);
+  const [folder, setFolder] = useState<string>(() => {
+    try {
+      return localStorage.getItem('notebook.folder.v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [viewport, setViewport] = useState<Viewport>(() => loadViewport(folder));
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null); // folder id, or 'root:<id>' for a path-bar crumb
+  const [confirmFolderDelete, setConfirmFolderDelete] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -38,9 +49,27 @@ export function App() {
   vRef.current = viewport;
 
   useEffect(() => {
-    const t = setTimeout(() => saveViewport(viewport), 300);
+    const t = setTimeout(() => saveViewport(viewport, folder), 300);
     return () => clearTimeout(t);
-  }, [viewport]);
+  }, [viewport, folder]);
+
+  // If the open folder disappears (deleted here or on another device), go back to the main canvas.
+  const folderRef = useRef(folder);
+  folderRef.current = folder;
+  useEffect(() => {
+    if (folder && doc.items[folder]?.kind !== 'folder') openFolder('');
+  });
+
+  const openFolder = useCallback((id: string) => {
+    saveViewport(vRef.current, folderRef.current);
+    setFolder(id);
+    setViewport(loadViewport(id));
+    setSelected(null);
+    setEditing(null);
+    try {
+      localStorage.setItem('notebook.folder.v1', id);
+    } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -76,8 +105,8 @@ export function App() {
       const c = viewCenter();
       const cx = wx ?? c.x + (Math.random() * 40 - 20);
       const cy = wy ?? c.y + (Math.random() * 40 - 20);
-      const [w, h] = kind === 'note' ? [240, 160] : [140, 36];
-      const item = store.addItem(kind, cx - w / 2, cy - h / 2);
+      const [w, h] = kind === 'note' ? [240, 160] : kind === 'folder' ? [200, 150] : [140, 36];
+      const item = store.addItem(kind, cx - w / 2, cy - h / 2, { parent: folderRef.current });
       setSelected(item.id);
       setEditing(item.id);
       snapAfterRender(item.id);
@@ -98,7 +127,7 @@ export function App() {
           await putPhoto(imageId, blob);
           const w = Math.min(PHOTO_WIDTH, width);
           const h = Math.round((w * height) / width);
-          const item = store.addItem('photo', c.x - w / 2 + offset, c.y - h / 2 + offset, { imageId, w, h });
+          const item = store.addItem('photo', c.x - w / 2 + offset, c.y - h / 2 + offset, { imageId, w, h, parent: folderRef.current });
           setSelected(item.id);
           setEditing(null);
           snapAfterRender(item.id);
@@ -149,10 +178,69 @@ export function App() {
   const stopEditing = useCallback(() => setEditing(null), []);
 
   const onDelete = useCallback((id: string) => {
+    const it = store.get().items[id];
+    if (it?.kind === 'folder' && Object.values(store.get().items).some((c) => c.parent === id)) {
+      setConfirmFolderDelete(id);
+      return;
+    }
     store.deleteItem(id);
     setSelected(null);
     setEditing(null);
   }, []);
+
+  /** What folder (or path-bar crumb) is under a screen point, ignoring the item being dragged. */
+  const dropTargetAt = useCallback((dragId: string, pt: { x: number; y: number }): string | null => {
+    for (const el of document.elementsFromPoint(pt.x, pt.y)) {
+      const crumb = (el as HTMLElement).closest?.('[data-crumb]') as HTMLElement | null;
+      if (crumb) return crumb.dataset.crumb === folderRef.current ? null : 'root:' + crumb.dataset.crumb;
+      const it = (el as HTMLElement).closest?.('[data-kind="folder"]') as HTMLElement | null;
+      if (it && it.dataset.id !== dragId) {
+        // Never drop a folder into itself or one of its own subfolders.
+        const items = store.get().items;
+        if (folderPath(items, it.dataset.id!).some((f) => f.id === dragId)) return null;
+        return it.dataset.id!;
+      }
+    }
+    return null;
+  }, []);
+
+  const onDragOver = useCallback(
+    (id: string, pt: { x: number; y: number } | null) => {
+      setDropOn(pt ? dropTargetAt(id, pt) : null);
+      setDragging(pt ? id : null);
+    },
+    [dropTargetAt],
+  );
+
+  const onDropAt = useCallback(
+    (id: string, pt: { x: number; y: number }) => {
+      const target = dropTargetAt(id, pt);
+      setDropOn(null);
+      if (target === null) return false;
+      const dest = target.startsWith('root:') ? target.slice(5) : target;
+      const items = store.get().items;
+      const it = items[id];
+      if (!it) return false;
+      if (dest === '') {
+        // Back out to the main canvas or a parent folder: land next to the folder it came from.
+        const from = folderPath(items, folderRef.current).find((f) => f.parent === dest) ?? items[folderRef.current];
+        store.updateItem(id, { parent: dest, x: (from?.x ?? 0) + 230, y: from?.y ?? 0 });
+      } else if (target.startsWith('root:')) {
+        const from = folderPath(items, folderRef.current).find((f) => f.parent === dest);
+        store.updateItem(id, { parent: dest, x: (from?.x ?? 0) + 230, y: from?.y ?? 0 });
+      } else {
+        // Into a folder: stack it near the middle of that folder's canvas.
+        const n = Object.values(items).filter((c) => c.parent === dest).length;
+        store.updateItem(id, { parent: dest, x: -120 + 28 * (n % 10), y: -150 + 28 * (n % 10) });
+      }
+      setSelected(null);
+      setEditing(null);
+      const name = dest ? items[dest]?.title.trim() || 'the folder' : 'the main canvas';
+      setToast(`Moved to ${name}.`);
+      return true;
+    },
+    [dropTargetAt],
+  );
 
   // Clean up empty notes and snippets when you leave them, like Keep does.
   const prevEditing = useRef<string | null>(null);
@@ -161,7 +249,7 @@ export function App() {
     prevEditing.current = editing;
     if (prev && prev !== editing) {
       const it = store.get().items[prev];
-      if (it && it.kind !== 'photo' && !it.title.trim() && !it.body.trim()) {
+      if (it && (it.kind === 'note' || it.kind === 'snippet') && !it.title.trim() && !it.body.trim()) {
         store.deleteItem(prev);
         setSelected((s) => (s === prev ? null : s));
       }
@@ -174,13 +262,18 @@ export function App() {
       const t = e.target as HTMLElement;
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); create('note'); }
+      else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); create('folder'); }
       else if (e.key === 's' || e.key === 'S') { e.preventDefault(); create('snippet'); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); onDelete(selected); }
-      else if (e.key === 'Escape') { setSelected(null); setEditing(null); }
+      else if (e.key === 'Escape') {
+        if (!selected && folderRef.current) openFolder(store.get().items[folderRef.current]?.parent ?? '');
+        setSelected(null);
+        setEditing(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [create, onDelete, selected]);
+  }, [create, onDelete, selected, openFolder]);
 
   const zoomCenter = (factor: number) =>
     setViewport((v) => zoomAround(v, window.innerWidth / 2, window.innerHeight / 2, factor));
@@ -206,7 +299,12 @@ export function App() {
     }
   };
 
-  const items = Object.values(doc.items).sort((a, b) => a.z - b.z);
+  const items = Object.values(doc.items)
+    .filter((it) => effectiveParent(doc.items, it) === folder)
+    .sort((a, b) => a.z - b.z);
+  const childCounts: Record<string, number> = {};
+  for (const it of Object.values(doc.items)) if (it.parent) childCounts[it.parent] = (childCounts[it.parent] ?? 0) + 1;
+  const path = folderPath(doc.items, folder);
 
   return (
     <div className="app">
@@ -232,14 +330,51 @@ export function App() {
             onDelete={onDelete}
             onStopEditing={stopEditing}
             snapTo={snapTo}
+            onDragOver={onDragOver}
+            onDropAt={onDropAt}
+            onOpen={openFolder}
+            childCount={childCounts[it.id] ?? 0}
+            dropTarget={dropOn === it.id}
+            shrink={dragging === it.id && dropOn !== null}
           />
         ))}
       </Canvas>
 
+      {path.length > 0 && (
+        <nav className="pathbar" aria-label="Folders" onPointerDown={(e) => e.stopPropagation()}>
+          <button className={`crumb${dropOn === 'root:' ? ' drop-target' : ''}`} data-crumb="" onClick={() => openFolder('')}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5h-4V13H2.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+            Home
+          </button>
+          {path.map((f, i) => {
+            const last = i === path.length - 1;
+            return (
+              <span key={f.id} style={{ display: 'contents' }}>
+                <span className="crumb-sep">/</span>
+                <button
+                  className={`crumb${last ? ' current' : ''}${dropOn === 'root:' + f.id ? ' drop-target' : ''}`}
+                  data-crumb={f.id}
+                  onClick={() => !last && openFolder(f.id)}
+                >
+                  <span className="crumb-swatch" style={{ background: colorHex('folder', f.color) }} />
+                  {f.title.trim() || 'Untitled folder'}
+                </button>
+              </span>
+            );
+          })}
+        </nav>
+      )}
+
       {items.length === 0 && (
         <div className="empty-hint">
-          <div className="empty-title">Your canvas is empty</div>
-          <div>Double-tap anywhere for a note, paste a photo, or use the buttons below.</div>
+          <div className="empty-title">{folder ? 'This folder is empty' : 'Your canvas is empty'}</div>
+          <div>
+            {folder
+              ? 'Add notes here, or drag them onto a folder to file them. Drag onto Home above to move something back out.'
+              : 'Double-tap anywhere for a note, paste a photo, or use the buttons below.'}
+          </div>
         </div>
       )}
 
@@ -250,6 +385,7 @@ export function App() {
         onSnap={store.setSnap}
         onAddNote={() => create('note')}
         onAddSnippet={() => create('snippet')}
+        onAddFolder={() => create('folder')}
         onAddPhotos={(files) => addPhotos(files)}
         onZoom={zoomCenter}
         onResetView={resetView}
@@ -276,6 +412,32 @@ export function App() {
                 }}
               >
                 Restore
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmFolderDelete && (
+        <div className="modal-backdrop" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="modal" role="dialog" aria-modal="true">
+            <div className="sync-title">Delete this folder?</div>
+            <p className="sync-text">
+              Nothing inside gets deleted. The {childCounts[confirmFolderDelete] ?? 0} items in “
+              {doc.items[confirmFolderDelete]?.title.trim() || 'Untitled folder'}” move out to where the folder was.
+            </p>
+            <div className="modal-actions">
+              <button className="sync-link" onClick={() => setConfirmFolderDelete(null)}>Cancel</button>
+              <button
+                className="sync-primary"
+                onClick={() => {
+                  store.deleteFolder(confirmFolderDelete);
+                  setConfirmFolderDelete(null);
+                  setSelected(null);
+                  setEditing(null);
+                }}
+              >
+                Delete folder
               </button>
             </div>
           </div>

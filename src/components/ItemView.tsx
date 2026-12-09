@@ -14,6 +14,15 @@ interface Props {
   onStopEditing: () => void;
   /** Returns where an item dropped at (x, y) with size (w, h) should land. */
   snapTo: (x: number, y: number, w: number, h: number) => { x: number; y: number };
+  /** While dragging: the pointer's screen position (null when the drag ends). */
+  onDragOver: (id: string, pt: { x: number; y: number } | null) => void;
+  /** Drag finished; returns true if the item was dropped into a folder. */
+  onDropAt: (id: string, pt: { x: number; y: number }) => boolean;
+  onOpen: (id: string) => void;
+  childCount: number;
+  dropTarget: boolean;
+  /** Being dragged over a folder: shrink so the folder stays visible. */
+  shrink: boolean;
 }
 
 /** Small deterministic random so a snippet's torn edge never changes shape. */
@@ -50,11 +59,12 @@ function autosize(el: HTMLTextAreaElement | null) {
   el.style.height = el.scrollHeight + 'px';
 }
 
-export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo }: Props) {
+export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const snippetRef = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const grab = useRef({ x: 0, y: 0 });
   const focusTarget = useRef<'title' | 'body'>('body');
   const drag = useRef<{ id: number; sx: number; sy: number; ix: number; iy: number; moved: boolean } | null>(null);
 
@@ -66,7 +76,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   // Focus the field the user tapped when editing starts.
   useEffect(() => {
     if (!editing) return;
-    const el = item.kind === 'snippet' ? snippetRef.current : focusTarget.current === 'title' ? titleRef.current : bodyRef.current;
+    const el = item.kind === 'snippet' ? snippetRef.current : item.kind === 'folder' || focusTarget.current === 'title' ? titleRef.current : bodyRef.current;
     if (el && document.activeElement !== el) {
       el.focus({ preventScroll: true });
       const len = el.value.length;
@@ -82,14 +92,28 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     if (editing && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) return;
     if (t.closest('.item-delete')) return;
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    // Follow the pointer on the whole window (more reliable than pointer capture while the item restyles).
+    const move = (ev: PointerEvent) => handlers.current.move(ev);
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      handlers.current.up(ev);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     drag.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ix: item.x, iy: item.y, moved: false };
+    // Where the item was grabbed, so it can shrink toward the finger over a folder.
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    grab.current = { x: (e.clientX - r.left) / zoom, y: (e.clientY - r.top) / zoom };
     // Remember which field was under the finger so a tap can edit that one.
     const tr = titleRef.current?.getBoundingClientRect();
     focusTarget.current = tr && e.clientY <= tr.bottom ? 'title' : 'body';
   };
 
-  const onPointerMove = (e: React.PointerEvent) => {
+  const onPointerMove = (e: PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const dx = e.clientX - d.sx;
@@ -105,14 +129,28 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     const el = rootRef.current;
     if (el && !e.altKey) ({ x, y } = snapTo(x, y, el.offsetWidth, el.offsetHeight));
     onChange(item.id, { x, y });
+    onDragOver(item.id, { x: e.clientX, y: e.clientY });
   };
 
-  const onPointerUp = (e: React.PointerEvent) => {
+  const onPointerUp = (e: PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    if (!d.moved) onSelect(item.id, true);
+    if (d.moved) {
+      onDragOver(item.id, null);
+      if (onDropAt(item.id, { x: e.clientX, y: e.clientY })) return;
+      return;
+    }
+    // Folders: a tap selects (and lets you rename); a tap on a selected folder opens it.
+    if (item.kind === 'folder' && selected && !editing) {
+      const t = e.target as HTMLElement;
+      if (!t.closest('.folder-label')) return onOpen(item.id);
+    }
+    onSelect(item.id, true);
   };
+
+  const handlers = useRef({ move: onPointerMove, up: onPointerUp });
+  handlers.current = { move: onPointerMove, up: onPointerUp };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -179,14 +217,14 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   const common = {
     ref: rootRef,
     'data-id': item.id,
+    'data-kind': item.kind,
+    'data-shrink': shrink ? '' : undefined,
     onPointerDown,
-    onPointerMove,
-    onPointerUp,
-    onPointerCancel: onPointerUp,
     onKeyDown,
     style: {
       transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotation}deg)`,
       zIndex: item.z,
+      transformOrigin: shrink ? `${grab.current.x}px ${grab.current.y}px` : undefined,
       ['--paper' as string]: colorHex(item.kind, item.color),
     } as React.CSSProperties,
   };
@@ -249,6 +287,58 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
       </svg>
     </button>
   );
+
+  if (item.kind === 'folder') {
+    return (
+      <div
+        {...common}
+        className={`item folder${selected ? ' selected' : ''}${editing ? ' editing' : ''}${dropTarget ? ' drop-target' : ''}`}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          onOpen(item.id);
+        }}
+      >
+        <div className="folder-back" />
+        <div className="folder-paper" />
+        <div className="folder-front">
+          <input
+            ref={titleRef}
+            className="folder-label"
+            value={item.title}
+            placeholder="Folder name"
+            readOnly={!editing}
+            tabIndex={editing ? 0 : -1}
+            onChange={(e) => onChange(item.id, { title: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                (e.target as HTMLElement).blur();
+                onStopEditing();
+              }
+            }}
+          />
+          <div className="folder-count">{childCount === 0 ? 'Empty' : childCount === 1 ? '1 item' : `${childCount} items`}</div>
+        </div>
+        {selected && (
+          <button
+            className="folder-open"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(item.id);
+            }}
+          >
+            Open
+            <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+              <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+        {deleteButton}
+        {colorControl}
+      </div>
+    );
+  }
 
   if (item.kind === 'photo') {
     return (
