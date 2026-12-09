@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, zoomAround } from './components/Canvas';
 import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
@@ -84,6 +84,45 @@ export function App() {
       localStorage.setItem('notebook.folder.v1', id);
     } catch { /* ignore */ }
   }, []);
+
+  // Folder motion: opening folds the flap down and grows the paper out of the folder;
+  // closing shrinks the paper back into the folder and folds the flap shut.
+  const busy = useRef(false);
+  const flapClose = useRef<string | null>(null);
+  const goTo = useCallback((id: string) => {
+    if (busy.current) return;
+    const items = store.get().items;
+    const from = folderRef.current;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const target = items[id];
+    const current = items[from];
+    const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
+    if (!reduce && target && effectiveParent(items, target) === from) {
+      const el = q(`.folder[data-id="${id}"]`);
+      if (el) {
+        busy.current = true;
+        el.dataset.motion = 'opening';
+        setTimeout(() => { busy.current = false; openFolder(id); }, 170);
+        return;
+      }
+    } else if (!reduce && current && effectiveParent(items, current) === id) {
+      busy.current = true;
+      for (const el of document.querySelectorAll<HTMLElement>('.open-folder, .layer, .desk-dim')) el.dataset.motion = 'closing';
+      setTimeout(() => { busy.current = false; flapClose.current = from; openFolder(id); }, 200);
+      return;
+    }
+    openFolder(id);
+  }, [openFolder]);
+  // After closing, the folder appears with its flap still open, then folds it shut.
+  useLayoutEffect(() => {
+    const id = flapClose.current;
+    if (!id) return;
+    flapClose.current = null;
+    const el = document.querySelector(`.folder[data-id="${id}"]`) as HTMLElement | null;
+    if (!el) return;
+    el.dataset.motion = 'closing';
+    setTimeout(() => { if (el.dataset.motion === 'closing') delete el.dataset.motion; }, 400);
+  }, [folder]);
 
   useEffect(() => {
     if (!toast) return;
@@ -280,14 +319,14 @@ export function App() {
       else if (e.key === 's' || e.key === 'S') { e.preventDefault(); create('snippet'); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); onDelete(selected); }
       else if (e.key === 'Escape') {
-        if (!selected && folderRef.current) openFolder(store.get().items[folderRef.current]?.parent ?? '');
+        if (!selected && folderRef.current) goTo(effectiveParent(store.get().items, store.get().items[folderRef.current]));
         setSelected(null);
         setEditing(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [create, onDelete, selected, openFolder]);
+  }, [create, onDelete, selected, goTo]);
 
   const zoomCenter = (factor: number) =>
     setViewport((v) => zoomAround(v, window.innerWidth / 2, window.innerHeight / 2, factor));
@@ -342,7 +381,7 @@ export function App() {
           // Tapping the desk outside an open folder closes it.
           if (openF && sheet && !inside(sheet, x, y)) {
             closedAt.current = performance.now();
-            openFolder(effectiveParent(doc.items, openF));
+            goTo(effectiveParent(doc.items, openF));
           }
         }}
         onBackgroundDoubleTap={(x, y) => {
@@ -378,13 +417,19 @@ export function App() {
             <div
               key={'sheet' + openF.id}
               className="open-folder"
-              style={{ left: sheet.x, top: sheet.y, width: sheet.w, height: sheet.h, ['--paper' as string]: colorHex('folder', openF.color) }}
+              style={{
+                left: sheet.x, top: sheet.y, width: sheet.w, height: sheet.h,
+                ['--paper' as string]: colorHex('folder', openF.color),
+                // where the closed folder's front sits, so the paper can grow out of it and shrink back into it
+                ['--tx' as string]: `${-100 - sheet.x}px`, ['--ty' as string]: `${-35 - sheet.y}px`,
+                ['--sx' as string]: 200 / sheet.w, ['--sy' as string]: 110 / sheet.h,
+              }}
             >
               <div className="open-folder-tab">{openF.title.trim() || 'Untitled folder'}</div>
             </div>
           </>
         )}
-        <div className="layer" key={'layer' + folder}>
+        <div className="layer" key={'layer' + folder} data-inside={folder ? '' : undefined}>
         {items.map((it) => (
           <ItemView
             key={it.id}
@@ -399,7 +444,7 @@ export function App() {
             snapTo={snapTo}
             onDragOver={onDragOver}
             onDropAt={onDropAt}
-            onOpen={openFolder}
+            onOpen={goTo}
             childCount={childCounts[it.id] ?? 0}
             dropTarget={dropOn === it.id}
             shrink={dragging === it.id && dropOn !== null}
@@ -410,7 +455,7 @@ export function App() {
 
       {path.length > 0 && (
         <nav className="pathbar" aria-label="Folders" onPointerDown={(e) => e.stopPropagation()}>
-          <button className={`crumb${dropOn === 'root:' ? ' drop-target' : ''}`} data-crumb="" onClick={() => openFolder('')}>
+          <button className={`crumb${dropOn === 'root:' ? ' drop-target' : ''}`} data-crumb="" onClick={() => goTo('')}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5h-4V13H2.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
             </svg>
@@ -424,7 +469,7 @@ export function App() {
                 <button
                   className={`crumb${last ? ' current' : ''}${dropOn === 'root:' + f.id ? ' drop-target' : ''}`}
                   data-crumb={f.id}
-                  onClick={() => !last && openFolder(f.id)}
+                  onClick={() => !last && goTo(f.id)}
                 >
                   <span className="crumb-swatch" style={{ background: colorHex('folder', f.color) }} />
                   {f.title.trim() || 'Untitled folder'}
