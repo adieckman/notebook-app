@@ -9,7 +9,7 @@ function toMarkdown(doc: NotebookDoc): string {
   const snippets = items.filter((i) => i.kind === 'snippet');
   const photos = items.filter((i) => i.kind === 'photo');
   const date = (t: number) => new Date(t).toISOString().slice(0, 10);
-  let md = `# My notebook\n\nExported ${new Date().toLocaleString()}\n\n## Notes\n\n`;
+  let md = `# InkJot\n\nExported ${new Date().toLocaleString()}\n\n## Notes\n\n`;
   for (const n of notes) {
     const where = folderPath(doc.items, n.parent).map((f) => f.title.trim() || 'Untitled folder').join(' / ');
     md += `### ${n.title.trim() || '(untitled)'}\n\n_${date(n.createdAt)}${where ? ` · in ${where}` : ''}_\n\n${n.body.trim()}\n\n`;
@@ -26,7 +26,7 @@ function toMarkdown(doc: NotebookDoc): string {
   return md;
 }
 
-const README = `This is a complete export of your notebook.
+const README = `This is a complete export of your InkJot notes.
 
 notebook.json  Every note and snippet with its position on the canvas, and your grid settings.
                Import this file into the app to restore everything exactly.
@@ -54,7 +54,7 @@ export async function exportEverything(doc: NotebookDoc) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `notebook-${new Date().toISOString().slice(0, 10)}.zip`;
+  a.download = `inkjot-${new Date().toISOString().slice(0, 10)}.zip`;
   document.body.appendChild(a);
   a.click();
   a.remove();
