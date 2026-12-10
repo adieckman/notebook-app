@@ -32,7 +32,7 @@ export const TAPE_COLORS = [
 ] as const;
 
 export function paletteFor(kind: string): readonly { key: string; name: string; hex: string }[] {
-  return kind === 'note' ? NOTE_COLORS : kind === 'folder' ? FOLDER_COLORS : TAPE_COLORS;
+  return kind === 'note' || kind === 'sketch' ? NOTE_COLORS : kind === 'folder' ? FOLDER_COLORS : TAPE_COLORS;
 }
 
 export function colorHex(kind: string, key: string): string {

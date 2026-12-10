@@ -1,4 +1,4 @@
-import { parseStrokes, penHex, strokePath } from '../drawing';
+import { parseStrokes, penHex, simplify, strokePath, type Stroke } from '../drawing';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../types';
 import { colorHex, paletteFor } from '../themes';
@@ -24,6 +24,8 @@ interface Props {
   dropTarget: boolean;
   /** Being dragged over a folder: shrink so the folder stays visible. */
   shrink: boolean;
+  /** Set only while this Sketch card is open for drawing. */
+  sketchPen?: { color: string; size: number };
 }
 
 /** Small deterministic random so a snippet's torn edge never changes shape. */
@@ -69,7 +71,56 @@ const DrawingSvg = memo(function DrawingSvg({ item }: { item: Item }) {
   );
 });
 
-export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink }: Props) {
+/** The drawing surface of an open Sketch card: a finger, mouse or Pencil draws; strokes are saved relative to the card. */
+function SketchPad({ zoom, pen, onStroke }: { zoom: number; pen: { color: string; size: number }; onStroke: (s: Stroke) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const cur = useRef<{ id: number; pts: number[][] } | null>(null);
+  const [live, setLive] = useState<Stroke | null>(null);
+  const pt = (e: { clientX: number; clientY: number; pressure: number; pointerType: string }) => {
+    // Relative to the whole sheet (the pad starts below the grip strip).
+    const r = ref.current!.parentElement!.getBoundingClientRect();
+    return [Math.round(((e.clientX - r.left) / zoom) * 10) / 10, Math.round(((e.clientY - r.top) / zoom) * 10) / 10, e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5];
+  };
+  const stroke = (pts: number[][]): Stroke => ({ c: pen.color, s: pen.size, p: pts.flat() });
+  return (
+    <div
+      ref={ref}
+      className="sketch-pad"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (cur.current) return;
+        ref.current!.setPointerCapture(e.pointerId);
+        cur.current = { id: e.pointerId, pts: [pt(e)] };
+        setLive(stroke(cur.current.pts));
+      }}
+      onPointerMove={(e) => {
+        const c = cur.current;
+        if (!c || c.id !== e.pointerId) return;
+        const evs = (e.nativeEvent as PointerEvent).getCoalescedEvents?.() ?? [];
+        if (evs.length > 1) for (const ce of evs) c.pts.push(pt(ce));
+        else c.pts.push(pt(e));
+        setLive(stroke(c.pts));
+      }}
+      onPointerUp={(e) => {
+        const c = cur.current;
+        if (!c || c.id !== e.pointerId) return;
+        cur.current = null;
+        setLive(null);
+        const pts = c.pts.length === 1 ? [c.pts[0], [c.pts[0][0] + 0.1, c.pts[0][1] + 0.1, c.pts[0][2]]] : simplify(c.pts, 0.5);
+        onStroke(stroke(pts));
+      }}
+      onPointerCancel={() => { cur.current = null; setLive(null); }}
+    >
+      {live && (
+        <svg className="drawing-svg" width="100%" height="100%">
+          <path d={strokePath(live, false)} fill={penHex(live.c)} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, sketchPen }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const snippetRef = useRef<HTMLTextAreaElement>(null);
@@ -131,7 +182,8 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     if (!d.moved && Math.hypot(dx, dy) < 4) return;
     if (!d.moved) {
       d.moved = true;
-      onSelect(item.id, false);
+      // Moving a Sketch card by its top strip keeps it open for drawing.
+      onSelect(item.id, item.kind === 'sketch' && editing);
     }
     let x = d.ix + dx / zoom;
     let y = d.iy + dy / zoom;
@@ -347,6 +399,28 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
         )}
         {deleteButton}
         {colorControl}
+      </div>
+    );
+  }
+
+  if (item.kind === 'sketch') {
+    return (
+      <div {...common} className={`item sketch${selected ? ' selected' : ''}${editing ? ' editing' : ''}`}>
+        <div className="sketch-paper" style={{ width: item.w || 300, height: item.h || 230 }}>
+          <div className="sketch-grip" title="Drag to move" />
+          <DrawingSvg item={item} />
+          {editing && sketchPen && (
+            <SketchPad
+              zoom={zoom}
+              pen={sketchPen}
+              onStroke={(s) => onChange(item.id, { body: JSON.stringify([...parseStrokes(item.body), s]) })}
+            />
+          )}
+          {!item.body.length || item.body === '[]' ? <div className="sketch-hint">{editing ? 'Draw here' : 'Tap to draw'}</div> : null}
+        </div>
+        {deleteButton}
+        {colorControl}
+        {selected && <ResizeHandle item={{ ...item, w: item.w || 300, h: item.h || 230 }} zoom={zoom} onChange={onChange} />}
       </div>
     );
   }

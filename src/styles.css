@@ -580,3 +580,29 @@ button { font: inherit; color: inherit; }
 .pen-text { border: 0; background: transparent; color: var(--ui-text); font-size: 13px; font-weight: 600; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 .pen-text:disabled { opacity: .35; cursor: default; }
 .pen-done { color: var(--accent); }
+
+/* ---------- sketch card: a sheet of drawing paper ---------- */
+.sketch-paper {
+  position: relative; overflow: hidden; border-radius: 3px;
+  background-color: var(--paper, #fbf8f1);
+  background-image: radial-gradient(circle, rgba(92, 132, 196, .28) 1px, transparent 1.3px);
+  background-size: 16px 16px; background-position: 8px 8px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 8px 22px rgba(0, 6, 20, .45);
+}
+.sketch.selected .sketch-paper { box-shadow: 0 0 0 2px var(--accent), 0 12px 30px rgba(0, 6, 20, .55); }
+.sketch .drawing-svg { position: absolute; inset: 0; pointer-events: none; }
+.sketch .drawing-svg path { pointer-events: none; }
+.sketch-pad { position: absolute; inset: 18px 0 0 0; cursor: crosshair; touch-action: none; }
+.sketch-pad .drawing-svg { position: absolute; left: 0; top: -18px; overflow: visible; }
+/* the top strip stays a handle for moving the card while you're drawing in it */
+.sketch-grip { position: absolute; left: 0; right: 0; top: 0; height: 18px; cursor: grab; }
+.sketch.editing .sketch-grip { background: linear-gradient(to bottom, rgba(29, 58, 143, .08), transparent); }
+.sketch.editing .sketch-grip::after {
+  content: ''; position: absolute; left: 50%; top: 7px; width: 28px; height: 4px; margin-left: -14px;
+  border-radius: 2px; background: rgba(29, 58, 143, .25);
+}
+.sketch-hint { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(29, 58, 143, .38); font-size: 14px; font-weight: 600; pointer-events: none; }
+.swatch-sketch {
+  width: 14px; height: 12px; border-radius: 2px; flex: none; background-color: #fbf8f1;
+  background-image: radial-gradient(circle, rgba(92,132,196,.6) .6px, transparent .9px); background-size: 4px 4px;
+}

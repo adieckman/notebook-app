@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, zoomAround } from './components/Canvas';
 import { PenLayer } from './components/PenLayer';
-import { absoluteStrokes, isNear, packStrokes, PEN_COLORS, PEN_SIZES, penHex, type Stroke } from './drawing';
+import { absoluteStrokes, isNear, packStrokes, parseStrokes, PEN_COLORS, PEN_SIZES, penHex, type Stroke } from './drawing';
 import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
 import { effectiveParent, folderPath, loadViewport, newId, saveViewport, store, useDoc } from './store';
@@ -52,12 +52,14 @@ export function App() {
   const penRef = useRef(false);
 
   // Drawing: strokes drawn near each other become one drawing; undo walks back this pen session.
-  const [pen, setPen] = useState<{ on: boolean; color: string; size: number }>(() => {
-    try { return { on: false, ...JSON.parse(localStorage.getItem('notebook.pen.v1') || '{}') }; } catch { return { on: false, color: 'chalk', size: 0 }; }
+  // color/size: the desk pen; cardColor/cardSize: drawing inside Sketch cards (light paper wants dark ink).
+  const [pen, setPen] = useState<{ on: boolean; color: string; size: number; cardColor: string; cardSize: number }>(() => {
+    const base = { on: false, color: 'chalk', size: 0, cardColor: 'ink', cardSize: 0 };
+    try { return { ...base, ...JSON.parse(localStorage.getItem('notebook.pen.v1') || '{}'), on: false }; } catch { return base; }
   });
   useEffect(() => {
-    try { localStorage.setItem('notebook.pen.v1', JSON.stringify({ color: pen.color ?? 'chalk', size: pen.size ?? 0 })); } catch { /* ignore */ }
-  }, [pen.color, pen.size]);
+    try { localStorage.setItem('notebook.pen.v1', JSON.stringify({ color: pen.color, size: pen.size, cardColor: pen.cardColor, cardSize: pen.cardSize })); } catch { /* ignore */ }
+  }, [pen.color, pen.size, pen.cardColor, pen.cardSize]);
   penRef.current = pen.on;
   const activeDrawing = useRef<string | null>(null);
   const undoStack = useRef<{ id: string; prev?: Partial<Item> }[]>([]);
@@ -207,8 +209,8 @@ export function App() {
       const c = viewCenter();
       const cx = wx ?? c.x + (Math.random() * 40 - 20);
       const cy = wy ?? c.y + (Math.random() * 40 - 20);
-      const [w, h] = kind === 'note' ? [240, 160] : kind === 'folder' ? [200, 150] : [140, 36];
-      const item = store.addItem(kind, cx - w / 2, cy - h / 2, { parent: folderRef.current });
+      const [w, h] = kind === 'note' ? [240, 160] : kind === 'folder' ? [200, 150] : kind === 'sketch' ? [300, 230] : [140, 36];
+      const item = store.addItem(kind, cx - w / 2, cy - h / 2, { parent: folderRef.current, ...(kind === 'sketch' ? { w, h } : {}) });
       setSelected(item.id);
       setEditing(item.id);
       snapAfterRender(item.id);
@@ -369,7 +371,8 @@ export function App() {
     prevEditing.current = editing;
     if (prev && prev !== editing) {
       const it = store.get().items[prev];
-      if (it && (it.kind === 'note' || it.kind === 'snippet') && !it.title.trim() && !it.body.trim()) {
+      const blank = it && (((it.kind === 'note' || it.kind === 'snippet') && !it.title.trim() && !it.body.trim()) || (it.kind === 'sketch' && (!it.body || it.body === '[]')));
+      if (it && blank) {
         store.deleteItem(prev);
         setSelected((s) => (s === prev ? null : s));
       }
@@ -388,6 +391,7 @@ export function App() {
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); create('note'); }
       else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); create('folder'); }
       else if (e.key === 's' || e.key === 'S') { e.preventDefault(); create('snippet'); }
+      else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); create('sketch'); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); onDelete(selected); }
       else if (e.key === 'Escape') {
         if (!selected && folderRef.current) goTo(effectiveParent(store.get().items, store.get().items[folderRef.current]));
@@ -421,6 +425,18 @@ export function App() {
     } catch (err) {
       setToast((err as Error).message || 'Could not read that file.');
     }
+  };
+
+  const editingSketch = editing && doc.items[editing]?.kind === 'sketch' ? doc.items[editing] : undefined;
+  const sketchPen = useMemoPen(pen.cardColor, PEN_SIZES[pen.cardSize] ?? PEN_SIZES[0]);
+  const palette = pen.on ? 'desk' : editingSketch ? 'card' : null;
+  const paletteColor = palette === 'card' ? pen.cardColor : pen.color;
+  const paletteSize = palette === 'card' ? pen.cardSize : pen.size;
+  const undoSketch = () => {
+    if (!editingSketch) return;
+    const strokes = parseStrokes(editingSketch.body);
+    strokes.pop();
+    store.updateItem(editingSketch.id, { body: JSON.stringify(strokes) });
   };
 
   const items = Object.values(doc.items)
@@ -533,6 +549,7 @@ export function App() {
             childCount={childCounts[it.id] ?? 0}
             dropTarget={dropOn === it.id}
             shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:'}
+            sketchPen={editing === it.id && it.kind === 'sketch' ? sketchPen : undefined}
           />
         ))}
         </div>
@@ -580,6 +597,7 @@ export function App() {
         onAddNote={() => create('note')}
         onAddSnippet={() => create('snippet')}
         onAddFolder={() => create('folder')}
+        onAddSketch={() => create('sketch')}
         onAddPhotos={(files) => addPhotos(files)}
         onZoom={zoomCenter}
         onResetView={resetView}
@@ -590,33 +608,37 @@ export function App() {
         onPen={togglePen}
       />
 
-      {pen.on && (
+      {palette && (
         <div className="pen-palette" onPointerDown={(e) => e.stopPropagation()}>
           {PEN_COLORS.map((c) => (
             <button
               key={c.key}
-              className={`pen-color${(pen.color ?? 'chalk') === c.key ? ' on' : ''}`}
+              className={`pen-color${paletteColor === c.key ? ' on' : ''}`}
               style={{ background: c.hex }}
               title={c.name}
               aria-label={c.name}
-              onClick={() => setPen((p) => ({ ...p, color: c.key }))}
+              onClick={() => setPen((p) => (palette === 'card' ? { ...p, cardColor: c.key } : { ...p, color: c.key }))}
             />
           ))}
           <span className="tb-sep" />
           {PEN_SIZES.map((s, i) => (
             <button
               key={s}
-              className={`pen-size${(pen.size ?? 0) === i ? ' on' : ''}`}
+              className={`pen-size${paletteSize === i ? ' on' : ''}`}
               title={i === 0 ? 'Fine' : 'Bold'}
               aria-label={i === 0 ? 'Fine pen' : 'Bold pen'}
-              onClick={() => setPen((p) => ({ ...p, size: i }))}
+              onClick={() => setPen((p) => (palette === 'card' ? { ...p, cardSize: i } : { ...p, size: i }))}
             >
-              <span style={{ width: s + 3, height: s + 3, background: penHex(pen.color ?? 'chalk') }} />
+              <span style={{ width: s + 3, height: s + 3, background: penHex(paletteColor) }} />
             </button>
           ))}
           <span className="tb-sep" />
-          <button className="pen-text" onClick={undoStroke} disabled={!undoCount} title="Undo last stroke (⌘Z)">Undo</button>
-          <button className="pen-text pen-done" onClick={togglePen}>Done</button>
+          {palette === 'desk' ? (
+            <button className="pen-text" onClick={undoStroke} disabled={!undoCount} title="Undo last stroke (⌘Z)">Undo</button>
+          ) : (
+            <button className="pen-text" onClick={undoSketch} disabled={!parseStrokes(editingSketch!.body).length} title="Undo last stroke">Undo</button>
+          )}
+          <button className="pen-text pen-done" onClick={palette === 'desk' ? togglePen : () => setEditing(null)}>Done</button>
         </div>
       )}
 
@@ -689,10 +711,15 @@ function sheetRect(items: Item[]): Rect {
       it.kind === 'note' ? [240, 300]
       : it.kind === 'folder' ? [200, 150]
       : it.kind === 'photo' ? [(it.w || 320) + 24, (it.h || 240) + 24]
-      : it.kind === 'drawing' ? [it.w, it.h]
+      : it.kind === 'drawing' || it.kind === 'sketch' ? [it.w, it.h]
       : [Math.max(it.w, 160), Math.max(it.h, 40)];
     x0 = Math.min(x0, it.x - pad); y0 = Math.min(y0, it.y - pad);
     x1 = Math.max(x1, it.x + w + pad); y1 = Math.max(y1, it.y + h + pad);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A stable pen object for the Sketch card being drawn in, so other items don't re-render. */
+function useMemoPen(color: string, size: number) {
+  return useMemo(() => ({ color, size }), [color, size]);
 }

@@ -36,10 +36,11 @@ export function simplify(pts: number[][], tol: number): number[][] {
     const [ax, ay] = pts[a];
     const [bx, by] = pts[b];
     const dx = bx - ax, dy = by - ay;
-    const len = Math.hypot(dx, dy) || 1;
+    const len = Math.hypot(dx, dy);
     let max = 0, idx = -1;
     for (let i = a + 1; i < b; i++) {
-      const d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / len;
+      // Closed shapes end where they start: measure from that point instead of a zero-length line.
+      const d = len < 1e-6 ? Math.hypot(pts[i][0] - ax, pts[i][1] - ay) : Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / len;
       if (d > max) { max = d; idx = i; }
     }
     if (max > tol && idx > 0) {
@@ -85,10 +86,19 @@ export function strokePath(s: Stroke, last = true): string {
   const pts: number[][] = [];
   let pressure = false;
   for (let i = 0; i < s.p.length; i += 3) {
+    // Saved strokes keep only the points that matter; fill the gaps back in so corners stay crisp.
+    if (i > 0) {
+      const [px, py, pp] = [s.p[i - 3], s.p[i - 2], s.p[i - 1]];
+      const n = Math.floor(Math.hypot(s.p[i] - px, s.p[i + 1] - py) / 2);
+      for (let k = 1; k < n; k++) {
+        const t = k / n;
+        pts.push([px + (s.p[i] - px) * t, py + (s.p[i + 1] - py) * t, pp + (s.p[i + 2] - pp) * t]);
+      }
+    }
     pts.push([s.p[i], s.p[i + 1], s.p[i + 2]]);
     if (s.p[i + 2] !== 0.5) pressure = true;
   }
-  const outline = getStroke(pts, { size: s.s, thinning: 0.5, smoothing: 0.5, streamline: 0.45, simulatePressure: !pressure, last });
+  const outline = getStroke(pts, { size: s.s, thinning: 0.5, smoothing: 0.5, streamline: 0, simulatePressure: !pressure, last });
   if (!outline.length) return '';
   const d = outline.reduce(
     (acc, [x0, y0], i, arr) => {

@@ -14,6 +14,7 @@ interface Props {
   onAddSnippet: () => void;
   onAddPhotos: (files: File[]) => void;
   onAddFolder: () => void;
+  onAddSketch: () => void;
   onZoom: (factor: number) => void;
   onResetView: () => void;
   onGrid: (patch: Partial<GridSettings>) => void;
@@ -55,6 +56,9 @@ export function Toolbar(p: Props) {
       </button>
       <button className="tb-btn tb-primary" onClick={p.onAddFolder} title="New folder (F)">
         <span className="swatch-folder" /> <span className="tb-label">Folder</span>
+      </button>
+      <button className="tb-btn tb-primary" onClick={p.onAddSketch} title="New sketch card (K)">
+        <span className="swatch-sketch" /> <span className="tb-label">Sketch</span>
       </button>
       <button className="tb-btn tb-primary" onClick={() => photoRef.current?.click()} title="Add photos (or paste / drop them on the canvas)">
         <Icon d="M3 6.5A1.5 1.5 0 0 1 4.5 5h2l1.2-1.6h4.6L13.5 5h2A1.5 1.5 0 0 1 17 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5zM10 13.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z" /> <span className="tb-label">Photo</span>
