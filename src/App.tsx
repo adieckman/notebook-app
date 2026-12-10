@@ -585,7 +585,7 @@ export function App() {
       {items.length === 0 && !folder && (
         <div className="empty-hint">
           <div className="empty-title">Your canvas is empty</div>
-          <div>Double-tap anywhere for a note, paste a photo, or use the buttons below.</div>
+          <div>Double tap to add your first note</div>
         </div>
       )}
 
