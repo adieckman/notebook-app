@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, zoomAround } from './components/Canvas';
 import { PenLayer } from './components/PenLayer';
+import { Search } from './components/Search';
 import { absoluteStrokes, isNear, packStrokes, parseStrokes, PEN_COLORS, PEN_SIZES, penHex, type Stroke } from './drawing';
 import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
@@ -49,6 +50,7 @@ export function App() {
 
   const vRef = useRef(viewport);
   const closedAt = useRef(0);
+  const [searchOpen, setSearchOpen] = useState(false);
   const penRef = useRef(false);
 
   // Drawing: strokes drawn near each other become one drawing; undo walks back this pen session.
@@ -164,6 +166,50 @@ export function App() {
     }
     openFolder(id);
   }, [openFolder]);
+  // Search: open the folder a result lives in, glide the canvas to it, and make it glow.
+  const glide = useRef(0);
+  const reveal = useCallback((id: string) => {
+    const items = store.get().items;
+    const it = items[id];
+    if (!it) return;
+    if (penRef.current) setPen((p) => ({ ...p, on: false }));
+    const parent = effectiveParent(items, it);
+    if (parent !== folderRef.current) openFolder(parent);
+    setEditing(null);
+    setSelected(id);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = document.querySelector(`.layer [data-id="${id}"]`) as HTMLElement | null;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const v0 = vRef.current;
+      const cx = (r.left + r.width / 2 - v0.x) / v0.zoom;
+      const cy = (r.top + r.height / 2 - v0.y) / v0.zoom;
+      const z1 = v0.zoom < 0.7 ? 1 : v0.zoom;
+      const v1 = { zoom: z1, x: window.innerWidth / 2 - cx * z1, y: window.innerHeight / 2 - cy * z1 };
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const start = performance.now();
+      const dur = reduce ? 0 : 520;
+      const token = ++glide.current;
+      const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const step = (now: number) => {
+        if (token !== glide.current) return;
+        const t = dur ? Math.min(1, (now - start) / dur) : 1;
+        const k = ease(t);
+        const zoom = v0.zoom + (v1.zoom - v0.zoom) * k;
+        // Keep the item's center moving smoothly toward the middle of the screen while zooming.
+        const sx = v0.x + cx * v0.zoom + (window.innerWidth / 2 - (v0.x + cx * v0.zoom)) * k;
+        const sy = v0.y + cy * v0.zoom + (window.innerHeight / 2 - (v0.y + cy * v0.zoom)) * k;
+        setViewport({ zoom, x: sx - cx * zoom, y: sy - cy * zoom });
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          el.dataset.found = '';
+          setTimeout(() => delete el.dataset.found, 1400);
+        }
+      };
+      requestAnimationFrame(step);
+    }));
+  }, [openFolder]);
+
   // After closing, the folder appears with its flap still open, then folds it shut.
   useLayoutEffect(() => {
     const id = flapClose.current;
@@ -383,7 +429,9 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true); return; }
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      if (e.key === '/') { e.preventDefault(); setSearchOpen(true); return; }
       if (penRef.current && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoStroke(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'p' || e.key === 'P') { e.preventDefault(); togglePen(); return; }
@@ -588,6 +636,8 @@ export function App() {
           <div>Double tap to add your first note</div>
         </div>
       )}
+
+      <Search items={doc.items} open={searchOpen} onOpenChange={setSearchOpen} onPick={reveal} />
 
       <Toolbar
         zoom={viewport.zoom}
