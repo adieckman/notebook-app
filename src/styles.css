@@ -686,7 +686,7 @@ button { font: inherit; color: inherit; }
 /* ---------- the bottom toolbar as a wooden tile rack ---------- */
 /* The bar is the rack's back board; a thick front ledge runs along the bottom, holding the buttons up. */
 .toolbar {
-  padding: 7px 10px 17px;
+  padding: 7px 10px 11px;
   border: 0;
   border-radius: 6px 6px 4px 4px;
   color: #f7ecdc;
@@ -699,15 +699,15 @@ button { font: inherit; color: inherit; }
 }
 .toolbar::after {
   content: ''; position: absolute; z-index: 2; pointer-events: none;
-  left: -7px; right: -7px; bottom: -6px; height: 22px;
+  left: -3.5px; right: -3.5px; bottom: -4px; height: 14px;
   border-radius: 3px 3px 5px 5px;
   background: linear-gradient(to bottom,
-    #b8744a 0, #a8653e 6px,          /* the ledge's top face, catching light */
-    #7a3f24 6px, #6a3520 60%, #55291a 100%);   /* its front face */
+    #b8744a 0, #a8653e 4px,          /* the ledge's top face, catching light */
+    #7a3f24 4px, #6a3520 60%, #55291a 100%);   /* its front face */
   box-shadow:
     inset 0 1px 0 rgba(255, 225, 195, .55),
     inset 0 -2px 0 rgba(20, 5, 0, .35),
-    0 3px 0 #3a190c,
+    0 2px 0 #3a190c,
     0 10px 16px rgba(0, 4, 14, .55);
 }
 .toolbar > .tb-btn { position: relative; z-index: 1; }
