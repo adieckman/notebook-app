@@ -98,19 +98,19 @@ export function Toolbar(p: Props) {
       <div className={`tool-ghost ghost-${ghost.kind}${ghost.over ? ' over' : ''}`} style={{ left: ghost.x, top: ghost.y }} aria-hidden="true" />
     )}
     <div className="toolbar" ref={barRef} onPointerDown={(e) => e.stopPropagation()}>
-      <button className="tb-btn tb-primary" {...drag('note', p.onAddNote)} title="New note (N) or drag onto the canvas">
+      <button className="tb-btn tb-primary tb-drag" {...drag('note', p.onAddNote)} title="New note (N) or drag onto the canvas">
         <span className="swatch-note" /> <span className="tb-label">Note</span>
       </button>
-      <button className="tb-btn tb-primary" {...drag('snippet', p.onAddSnippet)} title="New snippet (S) or drag onto the canvas">
+      <button className="tb-btn tb-primary tb-drag" {...drag('snippet', p.onAddSnippet)} title="New snippet (S) or drag onto the canvas">
         <span className="swatch-snippet" /> <span className="tb-label">Snippet</span>
       </button>
-      <button className="tb-btn tb-primary" {...drag('folder', p.onAddFolder)} title="New folder (F) or drag onto the canvas">
+      <button className="tb-btn tb-primary tb-drag" {...drag('folder', p.onAddFolder)} title="New folder (F) or drag onto the canvas">
         <span className="swatch-folder" /> <span className="tb-label">Folder</span>
       </button>
-      <button className="tb-btn tb-primary" {...drag('photo', () => { photoAt.current = undefined; photoRef.current?.click(); })} title="Add photos (or drag this onto the canvas, or paste / drop photos)">
+      <button className="tb-btn tb-primary tb-drag" {...drag('photo', () => { photoAt.current = undefined; photoRef.current?.click(); })} title="Add photos (or drag this onto the canvas, or paste / drop photos)">
         <Icon d="M3 6.5A1.5 1.5 0 0 1 4.5 5h2l1.2-1.6h4.6L13.5 5h2A1.5 1.5 0 0 1 17 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5zM10 13.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z" /> <span className="tb-label">Photo</span>
       </button>
-      <button className="tb-btn tb-primary" {...drag('sketch', p.onAddSketch)} title="New sketchpad (K) or drag onto the canvas">
+      <button className="tb-btn tb-primary tb-drag" {...drag('sketch', p.onAddSketch)} title="New sketchpad (K) or drag onto the canvas">
         <span className="swatch-sketch" /> <span className="tb-label">Sketchpad</span>
       </button>
       <button className={`tb-btn tb-primary${p.penOn ? ' on active' : ''}`} onClick={p.onPen} title="Pen (P)" aria-pressed={p.penOn}>

@@ -659,3 +659,26 @@ button { font: inherit; color: inherit; }
 .ghost-folder::before { content: ''; position: absolute; left: 0; top: -8px; width: 38px; height: 10px; border-radius: 4px 7px 0 0; background: #d9ab5c; }
 .ghost-photo { width: 92px; height: 72px; background: #9db4d8; border: 5px solid #fbf8f1; border-radius: 2px; }
 .ghost-sketch { width: 110px; height: 84px; border-radius: 3px; background-color: #fbf8f1; background-image: radial-gradient(circle, rgba(92,132,196,.45) 1px, transparent 1.3px); background-size: 9px 9px; }
+
+/* ---------- toolbar items that want to be dragged out ---------- */
+.tb-drag > :first-child { display: inline-block; transition: translate .2s cubic-bezier(.2,.8,.2,1), scale .2s, filter .2s; transform-origin: 50% 80%; }
+@media (hover: hover) {
+  /* On hover the item tugs upward, wiggles eagerly, rests, and tugs again. */
+  .tb-drag:hover > :first-child {
+    animation: tug 1.6s cubic-bezier(.3, .7, .3, 1) infinite;
+    filter: drop-shadow(0 5px 3px rgba(0, 4, 14, .45));
+  }
+}
+.tb-drag:active > :first-child { animation: none; translate: 0 -7px; scale: 1.18; rotate: -6deg; filter: drop-shadow(0 8px 5px rgba(0, 4, 14, .5)); }
+@keyframes tug {
+  0%   { translate: 0 0; rotate: 0deg; scale: 1; }
+  12%  { translate: 0 -6px; rotate: -9deg; scale: 1.12; }
+  22%  { translate: 0 -4px; rotate: 8deg; scale: 1.1; }
+  32%  { translate: 0 -6px; rotate: -6deg; scale: 1.12; }
+  42%  { translate: 0 -4px; rotate: 3deg; scale: 1.1; }
+  56%  { translate: 0 -5px; rotate: 0deg; scale: 1.1; }
+  100% { translate: 0 -3px; rotate: 0deg; scale: 1.06; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-drag:hover > :first-child { animation: none; translate: 0 -3px; }
+}
