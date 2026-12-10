@@ -31,22 +31,24 @@ const Icon = ({ d }: { d: string }) => (
 );
 
 export function Toolbar(p: Props) {
-  const [open, setOpen] = useState<null | 'grid' | 'snap' | 'sync' | 'menu'>(null);
+  const [page, setPage] = useState<null | 'main' | 'grid' | 'snap' | 'sync'>(null);
+  const setRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const sync = useSync();
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!page) return;
     const close = (e: PointerEvent) => {
-      if (!barRef.current?.contains(e.target as Node)) setOpen(null);
+      if (!setRef.current?.contains(e.target as Node)) setPage(null);
     };
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
-  }, [open]);
+  }, [page]);
 
   return (
+    <>
     <div className="toolbar" ref={barRef} onPointerDown={(e) => e.stopPropagation()}>
       <button className="tb-btn tb-primary" onClick={p.onAddNote} title="New note (N)">
         <span className="swatch-note" /> <span className="tb-label">Note</span>
@@ -78,53 +80,71 @@ export function Toolbar(p: Props) {
           if (files.length) p.onAddPhotos(files);
         }}
       />
-      <span className="tb-sep" />
-      <button className="tb-btn tb-icon tb-zoombtn" onClick={() => p.onZoom(1 / 1.25)} title="Zoom out" aria-label="Zoom out">
-        <Icon d="M5 10h10" />
-      </button>
-      <button className="tb-btn tb-zoom" onClick={p.onResetView} title="Back to the middle at 100%">
-        {Math.round(p.zoom * 100)}%
-      </button>
-      <button className="tb-btn tb-icon tb-zoombtn" onClick={() => p.onZoom(1.25)} title="Zoom in" aria-label="Zoom in">
-        <Icon d="M5 10h10M10 5v10" />
-      </button>
-      <span className="tb-sep tb-zoombtn" />
-      <button
-        className={`tb-btn tb-icon${open === 'grid' ? ' active' : ''}`}
-        onClick={() => setOpen(open === 'grid' ? null : 'grid')}
-        title="Grid"
-        aria-label="Grid settings"
-      >
-        <Icon d="M3 7h14M3 13h14M7 3v14M13 3v14" />
-      </button>
-      <button
-        className={`tb-btn tb-icon${open === 'snap' ? ' active' : ''}${p.snap.enabled ? ' on' : ''}`}
-        onClick={() => setOpen(open === 'snap' ? null : 'snap')}
-        title={p.snap.enabled ? 'Snapping is on' : 'Snapping is off'}
-        aria-label="Snapping settings"
-      >
-        <Icon d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5h-3.2v6.5a1.8 1.8 0 0 1-3.6 0V3.5zM5 7h3.2M11.8 7H15" />
-      </button>
-      <button
-        className={`tb-btn tb-icon${open === 'sync' ? ' active' : ''}`}
-        onClick={() => setOpen(open === 'sync' ? null : 'sync')}
-        title="Sync"
-        aria-label="Sync"
-      >
-        <Icon d="M6 15h8.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 6 15z" />
-        {sync.code && <span className={`sync-dot s-${sync.status}`} />}
-      </button>
-      <button
-        className={`tb-btn tb-icon${open === 'menu' ? ' active' : ''}`}
-        onClick={() => setOpen(open === 'menu' ? null : 'menu')}
-        title="More"
-        aria-label="More"
-      >
-        <Icon d="M4.5 10h.01M10 10h.01M15.5 10h.01" />
-      </button>
+    </div>
+      <div className="settings" ref={setRef} onPointerDown={(e) => e.stopPropagation()}>
+        <button
+          className={`tb-btn tb-icon settings-btn${page ? ' active' : ''}`}
+          onClick={() => setPage(page ? null : 'main')}
+          title="Settings"
+          aria-label="Settings"
+          aria-expanded={!!page}
+        >
+          <Icon d="M3.5 6h13M3.5 10h13M3.5 14h13" />
+          {sync.code && <span className={`sync-dot s-${sync.status}`} />}
+        </button>
+        {page && (
+          <div className="settings-panel">
+            {page !== 'main' && (
+              <button className="settings-back" onClick={() => setPage('main')}>
+                <Icon d="M12 4l-6 6 6 6" /> {page === 'grid' ? 'Grid paper' : page === 'snap' ? 'Snapping' : 'Sync'}
+              </button>
+            )}
+            {page === 'main' && (
+              <>
+                <div className="settings-row">
+                  <span>Zoom</span>
+                  <span className="settings-zoom">
+                    <button className="tb-btn tb-icon" onClick={() => p.onZoom(1 / 1.25)} aria-label="Zoom out"><Icon d="M5 10h10" /></button>
+                    <button className="tb-btn tb-zoom" onClick={p.onResetView} title="Back to the middle at 100%">{Math.round(p.zoom * 100)}%</button>
+                    <button className="tb-btn tb-icon" onClick={() => p.onZoom(1.25)} aria-label="Zoom in"><Icon d="M5 10h10M10 5v10" /></button>
+                  </span>
+                </div>
+                <button className="menu-item settings-nav" onClick={() => setPage('grid')}>
+                  <Icon d="M3 7h14M3 13h14M7 3v14M13 3v14" /> Grid paper <span className="settings-value">{THEMES[p.grid.theme].name}</span>
+                </button>
+                <button className="menu-item settings-nav" onClick={() => setPage('snap')}>
+                  <Icon d="M5 3.5v6.5a5 5 0 0 0 10 0V3.5h-3.2v6.5a1.8 1.8 0 0 1-3.6 0V3.5zM5 7h3.2M11.8 7H15" /> Snapping <span className="settings-value">{p.snap.enabled ? 'On' : 'Off'}</span>
+                </button>
+                <button className="menu-item settings-nav" onClick={() => setPage('sync')}>
+                  <Icon d="M6 15h8.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 6 15z" /> Sync
+                  <span className="settings-value">{sync.code ? <span className={`sync-dot s-${sync.status}`} /> : 'Off'}</span>
+                </button>
+                <div className="settings-divider" />
 
-      {open === 'grid' && (
-        <div className="popover">
+          <button className="menu-item" onClick={() => { p.onExport(); setPage(null); }}>
+            Export everything
+            <small>A .zip with your notes as plain text and as a backup file</small>
+          </button>
+          <button className="menu-item" onClick={() => fileRef.current?.click()}>
+            Restore from export
+            <small>Replaces what's on this canvas with a backup</small>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".zip,.json,application/zip,application/json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) p.onImport(f);
+              setPage(null);
+            }}
+          />
+        
+              </>
+            )}
+            {page === 'grid' && <div className="settings-page">
           <div className="pop-label">Paper</div>
           <div className="theme-row">
             {(Object.keys(THEMES) as GridTheme[]).map((k) => (
@@ -155,11 +175,8 @@ export function Toolbar(p: Props) {
               </button>
             ))}
           </div>
-        </div>
-      )}
-
-      {open === 'snap' && (
-        <div className="popover">
+        </div>}
+            {page === 'snap' && <div className="settings-page">
           <label className="switch-row">
             <span>
               Snap to grid
@@ -191,35 +208,11 @@ export function Toolbar(p: Props) {
               <button className={p.snap.to === 'major' ? 'active' : ''} onClick={() => p.onSnap({ to: 'major', enabled: true })} disabled={p.grid.majorEvery === 0}>Bold lines</button>
             </div>
           </div>
-        </div>
-      )}
-
-      {open === 'sync' && <SyncPanel />}
-
-      {open === 'menu' && (
-        <div className="popover popover-menu">
-          <button className="menu-item" onClick={() => { p.onExport(); setOpen(null); }}>
-            Export everything
-            <small>A .zip with your notes as plain text and as a backup file</small>
-          </button>
-          <button className="menu-item" onClick={() => fileRef.current?.click()}>
-            Restore from export
-            <small>Replaces what's on this canvas with a backup</small>
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".zip,.json,application/zip,application/json"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) p.onImport(f);
-              setOpen(null);
-            }}
-          />
-        </div>
-      )}
-    </div>
+        </div>}
+            {page === 'sync' && <SyncPanel />}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
