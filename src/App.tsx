@@ -26,6 +26,7 @@ export function App() {
   });
   const [viewport, setViewport] = useState<Viewport>(() => loadViewport(folder));
   const [dropOn, setDropOn] = useState<string | null>(null);
+  const [mergeHint, setMergeHint] = useState<{ id: string; ready: boolean; x: number; y: number; w: number; h: number } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null); // folder id, or 'root:<id>' for a path-bar crumb
   const [confirmFolderDelete, setConfirmFolderDelete] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -390,10 +391,22 @@ export function App() {
         if (mergeWait.current?.target === raw) return;
         if (mergeWait.current) clearTimeout(mergeWait.current.timer);
         setDropOn(null);
-        mergeWait.current = { target: raw, timer: window.setTimeout(() => setDropOn(raw), 450) };
+        // Right away: the item underneath perks up. After the hold: a folder outline appears behind it.
+        const tid = raw.slice(6);
+        const el = document.querySelector(`.layer [data-id="${tid}"]`);
+        const layer = el?.closest('.layer');
+        if (el && layer) {
+          const r = el.getBoundingClientRect(), l = layer.getBoundingClientRect(), z = vRef.current.zoom;
+          setMergeHint({ id: tid, ready: false, x: (r.left - l.left) / z, y: (r.top - l.top) / z, w: r.width / z, h: r.height / z });
+        }
+        mergeWait.current = {
+          target: raw,
+          timer: window.setTimeout(() => { setDropOn(raw); setMergeHint((h) => (h && h.id === tid ? { ...h, ready: true } : h)); }, 450),
+        };
         return;
       }
       if (mergeWait.current) { clearTimeout(mergeWait.current.timer); mergeWait.current = null; }
+      setMergeHint(null);
       setDropOn(raw);
     },
     [dropTargetAt],
@@ -425,6 +438,7 @@ export function App() {
       const held = dropOnRef.current;
       setDropOn(null);
       if (mergeWait.current) { clearTimeout(mergeWait.current.timer); mergeWait.current = null; }
+      setMergeHint(null);
       if (target === null) return false;
       if (target.startsWith('merge:')) {
         if (held !== target) return false;
@@ -637,6 +651,15 @@ export function App() {
           </>
         )}
         <div className="layer" key={'layer' + folder} data-inside={folder ? '' : undefined}>
+        {mergeHint && (
+          <div
+            className={`merge-folder${mergeHint.ready ? ' ready' : ''}`}
+            style={{ transform: `translate(${mergeHint.x - 30}px, ${mergeHint.y - 46}px)`, width: mergeHint.w + 60, height: mergeHint.h + 74 }}
+          >
+            <div className="merge-folder-tab" />
+            <div className="merge-folder-body" />
+          </div>
+        )}
         {items.map((it) => (
           <ItemView
             key={it.id}
@@ -653,8 +676,9 @@ export function App() {
             onDropAt={onDropAt}
             onOpen={goTo}
             childCount={childCounts[it.id] ?? 0}
-            dropTarget={dropOn === it.id || dropOn === 'merge:' + it.id}
-            shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:'}
+            dropTarget={dropOn === it.id}
+            merge={mergeHint?.id === it.id ? (mergeHint.ready ? 'ready' : 'arm') : undefined}
+            shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:' && !dropOn.startsWith('merge:')}
             sketchPen={editing === it.id && it.kind === 'sketch' ? sketchPen : undefined}
           />
         ))}

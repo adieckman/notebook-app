@@ -758,10 +758,14 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---------- hold one item on another to make a folder ---------- */
-.item[data-merge] { scale: 1.05; transition: scale .18s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 0 transparent); }
-.item[data-merge]::after {
-  content: ''; position: absolute; inset: -10px; border-radius: 12px; pointer-events: none;
-  border: 2px dashed rgba(243, 200, 119, .9); background: rgba(243, 200, 119, .08);
-  animation: merge-pulse 1s ease-in-out infinite;
-}
-@keyframes merge-pulse { 50% { inset: -14px; opacity: .7; } }
+.item[data-merge] { scale: 1.06; transition: scale .2s cubic-bezier(.2,.8,.2,1); animation: merge-wiggle .32s ease-in-out infinite alternate; }
+.item[data-merge='ready'] { animation-duration: .5s; }
+@keyframes merge-wiggle { from { rotate: -1.4deg; } to { rotate: 1.4deg; } }
+/* The folder the two items are about to become, drawn as a dashed outline behind them. */
+.merge-folder { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: 0; scale: .9; transition: opacity .18s, scale .25s cubic-bezier(.2,1.4,.4,1); }
+.merge-folder.ready { opacity: 1; scale: 1; }
+.merge-folder-tab, .merge-folder-body { position: absolute; border: 2px dashed rgba(243, 200, 119, .95); background: rgba(243, 200, 119, .2); }
+.merge-folder-tab { left: 0; top: 0; width: 40%; height: 26px; border-bottom: none; border-radius: 10px 10px 0 0; }
+.merge-folder-body { left: 0; right: 0; top: 24px; bottom: 0; border-radius: 0 12px 12px 12px; }
+.merge-folder.ready .merge-folder-body, .merge-folder.ready .merge-folder-tab { animation: merge-breathe 1s ease-in-out infinite; }
+@keyframes merge-breathe { 50% { background: rgba(243, 200, 119, .32); } }

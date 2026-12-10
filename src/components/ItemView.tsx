@@ -24,6 +24,8 @@ interface Props {
   dropTarget: boolean;
   /** Being dragged over a folder: shrink so the folder stays visible. */
   shrink: boolean;
+  /** Another item is held on this one: 'arm' while waiting, 'ready' once letting go will make a folder. */
+  merge?: 'arm' | 'ready';
   /** Set only while this Sketch card is open for drawing. */
   sketchPen?: { color: string; size: number };
 }
@@ -120,7 +122,7 @@ function SketchPad({ zoom, pen, onStroke }: { zoom: number; pen: { color: string
   );
 }
 
-export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, sketchPen }: Props) {
+export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, merge, sketchPen }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const snippetRef = useRef<HTMLTextAreaElement>(null);
@@ -293,7 +295,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     'data-id': item.id,
     'data-kind': item.kind,
     'data-shrink': shrink ? '' : undefined,
-    'data-merge': dropTarget && item.kind !== 'folder' ? '' : undefined,
+    'data-merge': merge,
     onPointerDown,
     onKeyDown,
     style: {
