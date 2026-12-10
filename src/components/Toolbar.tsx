@@ -12,7 +12,9 @@ interface Props {
   onSnap: (patch: Partial<SnapSettings>) => void;
   onAddNote: () => void;
   onAddSnippet: () => void;
-  onAddPhotos: (files: File[]) => void;
+  onAddPhotos: (files: File[], at?: { x: number; y: number }) => void;
+  /** A tool dragged out of the toolbar and dropped at a screen point. */
+  onDropTool: (kind: 'note' | 'snippet' | 'folder' | 'sketch', x: number, y: number) => void;
   onAddFolder: () => void;
   onAddSketch: () => void;
   onZoom: (factor: number) => void;
@@ -47,22 +49,68 @@ export function Toolbar(p: Props) {
     return () => window.removeEventListener('pointerdown', close);
   }, [page]);
 
+  // Drag a tool out of the toolbar to place it; a plain tap still adds it in the middle.
+  type Tool = 'note' | 'snippet' | 'folder' | 'photo' | 'sketch';
+  const [ghost, setGhost] = useState<{ kind: Tool; x: number; y: number; over: boolean } | null>(null);
+  const photoAt = useRef<{ x: number; y: number } | undefined>(undefined);
+  const dragged = useRef(false);
+  const drag = (kind: Tool, onTap: () => void) => ({
+    onClick: () => {
+      if (dragged.current) { dragged.current = false; return; }
+      onTap();
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      const sx = e.clientX, sy = e.clientY, id = e.pointerId;
+      let live = false;
+      dragged.current = false;
+      const overBar = (x: number, y: number) => !!document.elementFromPoint(x, y)?.closest('.toolbar, .settings, .pen-palette');
+      const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        if (!live && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+        live = true;
+        setGhost({ kind, x: ev.clientX, y: ev.clientY, over: !overBar(ev.clientX, ev.clientY) });
+      };
+      const up = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        setGhost(null);
+        if (!live) return;
+        dragged.current = true;
+        setTimeout(() => (dragged.current = false), 0);
+        if (ev.type === 'pointercancel' || overBar(ev.clientX, ev.clientY)) return;
+        if (kind === 'photo') {
+          photoAt.current = { x: ev.clientX, y: ev.clientY };
+          photoRef.current?.click();
+        } else p.onDropTool(kind, ev.clientX, ev.clientY);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    },
+  });
+
   return (
     <>
+    {ghost && (
+      <div className={`tool-ghost ghost-${ghost.kind}${ghost.over ? ' over' : ''}`} style={{ left: ghost.x, top: ghost.y }} aria-hidden="true" />
+    )}
     <div className="toolbar" ref={barRef} onPointerDown={(e) => e.stopPropagation()}>
-      <button className="tb-btn tb-primary" onClick={p.onAddNote} title="New note (N)">
+      <button className="tb-btn tb-primary" {...drag('note', p.onAddNote)} title="New note (N) or drag onto the canvas">
         <span className="swatch-note" /> <span className="tb-label">Note</span>
       </button>
-      <button className="tb-btn tb-primary" onClick={p.onAddSnippet} title="New snippet (S)">
+      <button className="tb-btn tb-primary" {...drag('snippet', p.onAddSnippet)} title="New snippet (S) or drag onto the canvas">
         <span className="swatch-snippet" /> <span className="tb-label">Snippet</span>
       </button>
-      <button className="tb-btn tb-primary" onClick={p.onAddFolder} title="New folder (F)">
+      <button className="tb-btn tb-primary" {...drag('folder', p.onAddFolder)} title="New folder (F) or drag onto the canvas">
         <span className="swatch-folder" /> <span className="tb-label">Folder</span>
       </button>
-      <button className="tb-btn tb-primary" onClick={() => photoRef.current?.click()} title="Add photos (or paste / drop them on the canvas)">
+      <button className="tb-btn tb-primary" {...drag('photo', () => { photoAt.current = undefined; photoRef.current?.click(); })} title="Add photos (or drag this onto the canvas, or paste / drop photos)">
         <Icon d="M3 6.5A1.5 1.5 0 0 1 4.5 5h2l1.2-1.6h4.6L13.5 5h2A1.5 1.5 0 0 1 17 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5zM10 13.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z" /> <span className="tb-label">Photo</span>
       </button>
-      <button className="tb-btn tb-primary" onClick={p.onAddSketch} title="New sketchpad (K)">
+      <button className="tb-btn tb-primary" {...drag('sketch', p.onAddSketch)} title="New sketchpad (K) or drag onto the canvas">
         <span className="swatch-sketch" /> <span className="tb-label">Sketchpad</span>
       </button>
       <button className={`tb-btn tb-primary${p.penOn ? ' on active' : ''}`} onClick={p.onPen} title="Pen (P)" aria-pressed={p.penOn}>
@@ -77,7 +125,7 @@ export function Toolbar(p: Props) {
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = '';
-          if (files.length) p.onAddPhotos(files);
+          if (files.length) p.onAddPhotos(files, photoAt.current);
         }}
       />
     </div>

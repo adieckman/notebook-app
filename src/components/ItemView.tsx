@@ -129,6 +129,18 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   const focusTarget = useRef<'title' | 'body'>('body');
   const drag = useRef<{ id: number; sx: number; sy: number; ix: number; iy: number; moved: boolean } | null>(null);
 
+  // Something just added here drops gently into place instead of popping in.
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || item.kind === 'drawing' || Date.now() - item.createdAt > 900) return;
+    el.dataset.drop = '';
+    const done = () => delete el.dataset.drop;
+    el.addEventListener('animationend', done, { once: true });
+    const t = setTimeout(done, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useLayoutEffect(() => {
     autosize(bodyRef.current);
     autosize(snippetRef.current);

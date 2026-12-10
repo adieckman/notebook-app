@@ -598,7 +598,14 @@ export function App() {
         onAddSnippet={() => create('snippet')}
         onAddFolder={() => create('folder')}
         onAddSketch={() => create('sketch')}
-        onAddPhotos={(files) => addPhotos(files)}
+        onAddPhotos={(files, at) => {
+          const v = vRef.current;
+          addPhotos(files, at ? { x: (at.x - v.x) / v.zoom, y: (at.y - v.y) / v.zoom } : undefined);
+        }}
+        onDropTool={(kind, x, y) => {
+          const v = vRef.current;
+          create(kind, (x - v.x) / v.zoom, (y - v.y) / v.zoom);
+        }}
         onZoom={zoomCenter}
         onResetView={resetView}
         onGrid={store.setGrid}

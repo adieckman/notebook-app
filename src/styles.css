@@ -634,3 +634,28 @@ button { font: inherit; color: inherit; }
 /* the folder path sits just right of the settings button */
 .pathbar { left: calc(max(16px, env(safe-area-inset-left)) + 52px); max-width: calc(100vw - 84px); }
 .settings-zoom .tb-zoom { display: inline-block !important; }
+
+/* ---------- adding things: they settle onto the desk ---------- */
+.item[data-drop], .layer[data-inside] > .item[data-drop] {
+  animation: item-drop .46s cubic-bezier(.2, .85, .25, 1) both;
+}
+@keyframes item-drop {
+  0% { opacity: 0; translate: 0 -26px; scale: 1.07; filter: drop-shadow(0 26px 22px rgba(0, 4, 14, .35)); }
+  55% { opacity: 1; translate: 0 2px; scale: .992; filter: drop-shadow(0 4px 6px rgba(0, 4, 14, .2)); }
+  100% { opacity: 1; translate: none; scale: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { .item[data-drop] { animation: none !important; } }
+
+.tb-primary { touch-action: none; }
+.tool-ghost {
+  position: fixed; z-index: 40; pointer-events: none; translate: -50% -50%;
+  rotate: -3deg; scale: .85; opacity: .75; transition: scale .15s, opacity .15s, rotate .15s;
+  filter: drop-shadow(0 14px 18px rgba(0, 4, 14, .5));
+}
+.tool-ghost.over { scale: 1; opacity: .95; rotate: -1.5deg; }
+.ghost-note { width: 96px; height: 120px; border-radius: 3px; background: #fbf8f1 repeating-linear-gradient(to bottom, transparent 0 13px, rgba(92,132,196,.3) 13px 14px); background-position: 0 22px; }
+.ghost-snippet { width: 110px; height: 26px; background: #d8c3a0; clip-path: polygon(0 8%, 4% 0, 96% 6%, 100% 0, 98% 50%, 100% 100%, 95% 92%, 4% 100%, 0 94%, 2% 50%); }
+.ghost-folder { width: 96px; height: 72px; border-radius: 3px 3px 5px 5px; background: #f3c877; box-shadow: inset 0 1.5px 0 rgba(255,255,255,.6), inset 0 -3px 0 #c99a4c; }
+.ghost-folder::before { content: ''; position: absolute; left: 0; top: -8px; width: 38px; height: 10px; border-radius: 4px 7px 0 0; background: #d9ab5c; }
+.ghost-photo { width: 92px; height: 72px; background: #9db4d8; border: 5px solid #fbf8f1; border-radius: 2px; }
+.ghost-sketch { width: 110px; height: 84px; border-radius: 3px; background-color: #fbf8f1; background-image: radial-gradient(circle, rgba(92,132,196,.45) 1px, transparent 1.3px); background-size: 9px 9px; }
