@@ -293,6 +293,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     'data-id': item.id,
     'data-kind': item.kind,
     'data-shrink': shrink ? '' : undefined,
+    'data-merge': dropTarget && item.kind !== 'folder' ? '' : undefined,
     onPointerDown,
     onKeyDown,
     style: {

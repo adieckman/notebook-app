@@ -350,6 +350,24 @@ export function App() {
         if (folderPath(items, it.dataset.id!).some((f) => f.id === dragId)) return null;
         return it.dataset.id!;
       }
+      // Held right on top of another item: the two can become a new folder.
+      const other = (el as HTMLElement).closest?.('.layer .item[data-id]') as HTMLElement | null;
+      if (other && other.dataset.id !== dragId && other.dataset.kind !== 'folder') {
+        if (store.get().items[dragId]?.kind === 'folder') return null;
+        const r = other.getBoundingClientRect();
+        const mx = r.width * 0.22, my = r.height * 0.22;
+        if (pt.x > r.left + mx && pt.x < r.right - mx && pt.y > r.top + my && pt.y < r.bottom - my) return 'merge:' + other.dataset.id;
+        return null;
+      }
+    }
+    // Drawings only catch the pointer on their ink, so hold-to-merge checks their whole box.
+    if (store.get().items[dragId]?.kind !== 'folder') {
+      for (const el of document.querySelectorAll<HTMLElement>('.layer .item.drawing[data-id]')) {
+        if (el.dataset.id === dragId) continue;
+        const r = el.getBoundingClientRect();
+        const mx = r.width * 0.22, my = r.height * 0.22;
+        if (pt.x > r.left + mx && pt.x < r.right - mx && pt.y > r.top + my && pt.y < r.bottom - my) return 'merge:' + el.dataset.id;
+      }
     }
     // Dragged off the open folder's paper: it goes back onto the desk the folder sits on.
     const paper = folderRef.current ? document.querySelector('.open-folder') : null;
@@ -360,19 +378,59 @@ export function App() {
     return null;
   }, []);
 
+  // Merging needs a short hold over the other item, so passing over things never makes folders by accident.
+  const mergeWait = useRef<{ target: string; timer: number } | null>(null);
+  const dropOnRef = useRef<string | null>(null);
+  dropOnRef.current = dropOn;
   const onDragOver = useCallback(
     (id: string, pt: { x: number; y: number } | null) => {
-      setDropOn(pt ? dropTargetAt(id, pt) : null);
       setDragging(pt ? id : null);
+      const raw = pt ? dropTargetAt(id, pt) : null;
+      if (raw?.startsWith('merge:')) {
+        if (mergeWait.current?.target === raw) return;
+        if (mergeWait.current) clearTimeout(mergeWait.current.timer);
+        setDropOn(null);
+        mergeWait.current = { target: raw, timer: window.setTimeout(() => setDropOn(raw), 450) };
+        return;
+      }
+      if (mergeWait.current) { clearTimeout(mergeWait.current.timer); mergeWait.current = null; }
+      setDropOn(raw);
     },
     [dropTargetAt],
   );
 
+  const mergeIntoFolder = useCallback((aId: string, bId: string) => {
+    const items = store.get().items;
+    const a = items[aId], b = items[bId];
+    if (!a || !b) return;
+    const v = vRef.current;
+    const size = (id: string) => {
+      const r = document.querySelector(`.layer [data-id="${id}"]`)?.getBoundingClientRect();
+      return r ? { w: r.width / v.zoom, h: r.height / v.zoom, cx: (r.left + r.width / 2 - v.x) / v.zoom, cy: (r.top + r.height / 2 - v.y) / v.zoom } : { w: 240, h: 200, cx: b.x + 120, cy: b.y + 100 };
+    };
+    const sb = size(bId), sa = size(aId);
+    const parent = effectiveParent(items, b);
+    const folder = store.addItem('folder', sb.cx - 100, sb.cy - 75, { parent });
+    // Inside, the two sit side by side in the middle of the folder.
+    store.updateItem(bId, { parent: folder.id, x: Math.round(-14 - sb.w), y: Math.round(-sb.h / 2) });
+    store.updateItem(aId, { parent: folder.id, x: 14, y: Math.round(-sa.h / 2) });
+    setSelected(folder.id);
+    setEditing(folder.id);
+    setToast('Made a folder. Give it a name.');
+  }, []);
+
   const onDropAt = useCallback(
     (id: string, pt: { x: number; y: number }) => {
       const target = dropTargetAt(id, pt);
+      const held = dropOnRef.current;
       setDropOn(null);
+      if (mergeWait.current) { clearTimeout(mergeWait.current.timer); mergeWait.current = null; }
       if (target === null) return false;
+      if (target.startsWith('merge:')) {
+        if (held !== target) return false;
+        mergeIntoFolder(id, target.slice(6));
+        return true;
+      }
       const dest = target.startsWith('root:') ? target.slice(5) : target;
       const items = store.get().items;
       const it = items[id];
@@ -407,7 +465,7 @@ export function App() {
       setToast(`Moved to ${name}.`);
       return true;
     },
-    [dropTargetAt],
+    [dropTargetAt, mergeIntoFolder],
   );
 
   // Clean up empty notes and snippets when you leave them, like Keep does.
@@ -595,7 +653,7 @@ export function App() {
             onDropAt={onDropAt}
             onOpen={goTo}
             childCount={childCounts[it.id] ?? 0}
-            dropTarget={dropOn === it.id}
+            dropTarget={dropOn === it.id || dropOn === 'merge:' + it.id}
             shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:'}
             sketchPen={editing === it.id && it.kind === 'sketch' ? sketchPen : undefined}
           />
