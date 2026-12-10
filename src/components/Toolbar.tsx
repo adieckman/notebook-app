@@ -108,13 +108,25 @@ export function Toolbar(p: Props) {
         <span className="swatch-folder" /> <span className="tb-label">Folder</span>
       </button>
       <button className="tb-btn tb-primary tb-drag" {...drag('photo', () => { photoAt.current = undefined; photoRef.current?.click(); })} title="Add photos (or drag this onto the canvas, or paste / drop photos)">
-        <Icon d="M3 6.5A1.5 1.5 0 0 1 4.5 5h2l1.2-1.6h4.6L13.5 5h2A1.5 1.5 0 0 1 17 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5zM10 13.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z" /> <span className="tb-label">Photo</span>
+        <svg className="flat-icon" viewBox="0 0 18 16" width="17" height="15" aria-hidden="true">
+          <rect x="0.5" y="1" width="17" height="14" rx="1.5" fill="#fbf8f1" />
+          <rect x="2.2" y="2.7" width="13.6" height="10.6" rx="0.6" fill="#8fb3e8" />
+          <circle cx="12.4" cy="5.6" r="1.6" fill="#f5c84c" />
+          <path d="M2.2 13.3 L6.6 7.6 L9.4 11 L11.2 9.2 L15.8 13.3 Z" fill="#5fae7d" />
+        </svg> <span className="tb-label">Photo</span>
       </button>
       <button className="tb-btn tb-primary tb-drag" {...drag('sketch', p.onAddSketch)} title="New sketchpad (K) or drag onto the canvas">
         <span className="swatch-sketch" /> <span className="tb-label">Sketchpad</span>
       </button>
       <button className={`tb-btn tb-primary${p.penOn ? ' on active' : ''}`} onClick={p.onPen} title="Pen (P)" aria-pressed={p.penOn}>
-        <Icon d="M13.6 3.6l2.8 2.8L7.5 15.3 4 16l.7-3.5zM11.8 5.4l2.8 2.8" /> <span className="tb-label">Pen</span>
+        <svg className="flat-icon" viewBox="0 0 18 18" width="17" height="17" aria-hidden="true">
+          <g transform="rotate(45 9 9)">
+            <rect x="6.6" y="-1" width="4.8" height="11" rx="1.4" fill="#5b7fe0" />
+            <rect x="6.6" y="7.6" width="4.8" height="1.6" fill="#f3c877" />
+            <path d="M6.9 9.2 H11.1 L9 17.6 Z" fill="#f3c877" />
+            <path d="M8.6 12.2 H9.4 L9 17.4 Z" fill="#1d3a8f" />
+          </g>
+        </svg> <span className="tb-label">Pen</span>
       </button>
       <input
         ref={photoRef}
@@ -137,9 +149,9 @@ export function Toolbar(p: Props) {
           aria-label="Settings"
           aria-expanded={!!page}
         >
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          <svg className="flat-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="#c3cee3" />
+            <circle cx="12" cy="12" r="3.2" fill="#16223a" />
           </svg>
           {sync.code && <span className={`sync-dot s-${sync.status}`} />}
         </button>
