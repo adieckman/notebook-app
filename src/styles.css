@@ -682,3 +682,29 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .tb-drag:hover > :first-child { animation: none; translate: 0 -3px; }
 }
+
+/* ---------- the bottom toolbar as a wooden tile rack ---------- */
+.toolbar {
+  padding: 7px 8px 13px;
+  border: 0;
+  border-radius: 5px 5px 4px 4px;
+  color: #f7ecdc;
+  background:
+    repeating-linear-gradient(178.6deg, rgba(255, 225, 190, .05) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(1.2deg, rgba(40, 12, 0, .10) 0 1px, transparent 1px 7px),
+    radial-gradient(ellipse 45% 60% at 30% 45%, rgba(255, 210, 170, .09), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 75% 60%, rgba(30, 8, 0, .14), transparent 70%),
+    linear-gradient(to bottom, #8d4b2b 0%, #7d4026 45%, #6c3520 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 214, 180, .45),           /* top edge catching light */
+    inset 0 7px 9px -7px rgba(20, 5, 0, .55),          /* the groove the tiles sit in */
+    inset 0 -6px 0 #5b2a18,                            /* front lip */
+    inset 0 -7px 0 rgba(255, 205, 165, .28),           /* light along the lip's top */
+    0 2px 0 #3e1b0e,                                   /* thickness of the wood */
+    0 14px 28px rgba(0, 4, 14, .55);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.toolbar .tb-btn { color: #f7ecdc; }
+.toolbar .tb-btn:hover, .toolbar .tb-btn.active { background: rgba(255, 220, 185, .13); }
+.toolbar .tb-btn.on { color: #ffd98a; }
+.toolbar .tb-sep { background: rgba(40, 12, 0, .45); box-shadow: 1px 0 0 rgba(255, 210, 170, .15); }
