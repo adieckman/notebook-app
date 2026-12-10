@@ -717,7 +717,8 @@ button { font: inherit; color: inherit; }
 .toolbar .tb-sep { background: rgba(40, 12, 0, .45); box-shadow: 1px 0 0 rgba(255, 210, 170, .15); }
 
 /* ---------- search (top right) ---------- */
-.search { position: fixed; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); z-index: 12; }
+/* sits just under the settings gear; the settings menu opens over it */
+.search { position: fixed; left: max(16px, env(safe-area-inset-left)); top: calc(max(16px, env(safe-area-inset-top)) + 50px); z-index: 11; }
 .search-btn {
   width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; cursor: pointer;
   background: var(--ui-bg); border: 1px solid var(--ui-border); color: var(--ui-text);
