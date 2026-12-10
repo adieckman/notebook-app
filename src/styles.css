@@ -686,7 +686,7 @@ button { font: inherit; color: inherit; }
 /* ---------- the bottom toolbar as a wooden tile rack ---------- */
 /* The bar is the rack's back board; a thick front ledge runs along the bottom, holding the buttons up. */
 .toolbar {
-  padding: 7px 10px 11px;
+  padding: 4px 10px 14px;
   border: 0;
   border-radius: 6px 6px 4px 4px;
   color: #f7ecdc;
