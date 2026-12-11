@@ -137,13 +137,6 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             <path className="link-glow" d={s.d} />
             <path className="link-line" d={s.d} />
             <path className="link-shine" d={s.d} />
-            {[s.p0, s.p1].map((p, i) => (
-              <g key={i} className="link-pin">
-                <circle cx={p.x} cy={p.y + 1.5} r={5} className="link-pin-shadow" />
-                <circle cx={p.x} cy={p.y} r={4.6} className="link-pin-head" />
-                <circle cx={p.x - 1.4} cy={p.y - 1.5} r={1.5} className="link-pin-shine" />
-              </g>
-            ))}
           </g>
         ))}
         {draft && draftFrom && (() => {

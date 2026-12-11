@@ -808,9 +808,6 @@ button { font: inherit; color: inherit; }
 .link.red .link-line { stroke: #b80000; stroke-width: 2.2px; filter: drop-shadow(0 3px 2px rgba(0, 4, 14, .45)); }
 .link.red .link-shine { stroke: #e52a2a; stroke-width: .9px; transform: translateY(-.5px); }
 .link.red:hover .link-glow { stroke: rgba(229, 42, 42, .22); }
-.link-pin-head { fill: #d81313; }
-.link-pin-shine { fill: rgba(255, 255, 255, .55); }
-.link-pin-shadow { fill: rgba(0, 4, 14, .35); }
 .link-tools {
   position: absolute; left: 0; top: 0; z-index: 2000002; display: flex; gap: 8px; align-items: center;
   translate: -50% -50%; transform-origin: 0 0;
