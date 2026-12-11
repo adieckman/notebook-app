@@ -101,7 +101,9 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
           <g key={s.id} className={`link${s.id === selected ? ' selected' : ''}`}>
             <path className="link-hit" d={s.d}
               onPointerDown={(e) => { e.stopPropagation(); (document.activeElement as HTMLElement | null)?.blur?.(); onSelect(s.id); }} />
+            <path className="link-glow" d={s.d} />
             <path className="link-line" d={s.d} />
+            <path className="link-twist" d={s.d} />
             <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={3.5} />
             <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={3.5} />
           </g>
@@ -114,6 +116,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             <g className="link drafting">
               {draftTo && <rect className="link-target" x={draftTo.x - 6} y={draftTo.y - 6} width={draftTo.w + 12} height={draftTo.h + 12} rx={10} />}
               <path className="link-line" d={c.d} />
+              <path className="link-twist" d={c.d} />
               <circle className="link-end" cx={c.p0.x} cy={c.p0.y} r={3.5} />
               <circle className="link-end" cx={c.p1.x} cy={c.p1.y} r={draftTo ? 3.5 : 5} />
             </g>
@@ -133,11 +136,14 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             setDraft({ from: selected!, to: toWorld(e.clientX, e.clientY), target: null });
           }}
         >
-          {/* a little loose string with a knot at each end */}
-          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-            <path d="M4.5 15.5 C8 15.5 6 9.5 10 10 S12.5 4.5 15.5 4.5" fill="none" stroke="#0b1a33" strokeWidth="1.9" strokeLinecap="round" />
-            <circle cx="4.5" cy="15.5" r="2.1" fill="#0b1a33" />
-            <circle cx="15.5" cy="4.5" r="2.1" fill="#0b1a33" />
+          {/* a little coil of twine (Abe's drawing) */}
+          <svg viewBox="-4 -4 157 150" width="17" height="17" aria-hidden="true" fill="none" strokeWidth="16">
+            <path d="M85.5328 76.8343C107.965 65.5689 151.986 42.195 125.986 16.195C99.9858 -9.80497 77.0732 32.1884 67.4527 57.1423" stroke="#9E5020" />
+            <path d="M76.8342 85.5327C65.5689 107.965 42.195 151.986 16.195 125.986C-9.80503 99.9857 32.1884 77.0732 57.1422 67.4527" stroke="#9E5020" />
+            <path d="M72.9442 75.5836C86.2614 70.0446 118.411 64.482 140.473 86.5437" strokeLinecap="round" stroke="#BC6731" />
+            <path d="M31.9468 60.6952L82.9468 111.695" strokeLinecap="round" stroke="#BC6731" />
+            <path d="M42.9468 49.6952L93.9468 100.695" strokeLinecap="round" stroke="#C76C34" />
+            <path d="M53.9468 38.6952L104.947 89.6952" strokeLinecap="round" stroke="#CC7843" />
           </svg>
         </button>
       )}
