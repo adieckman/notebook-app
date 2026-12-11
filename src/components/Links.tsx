@@ -105,8 +105,8 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             <path className="link-line" d={s.d} />
             <path className="link-shine" d={s.d} />
             <path className="link-twist" d={s.d} />
-            <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={2.6} />
-            <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={2.6} />
+            <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={1.9} />
+            <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={1.9} />
           </g>
         ))}
       </svg>
@@ -119,8 +119,8 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
               <path className="link-line" d={c.d} />
               <path className="link-shine" d={c.d} />
               <path className="link-twist" d={c.d} />
-              <circle className="link-end" cx={c.p0.x} cy={c.p0.y} r={2.6} />
-              <circle className="link-end" cx={c.p1.x} cy={c.p1.y} r={2.6} />
+              <circle className="link-end" cx={c.p0.x} cy={c.p0.y} r={1.9} />
+              <circle className="link-end" cx={c.p1.x} cy={c.p1.y} r={1.9} />
             </g>
           );
         })()}

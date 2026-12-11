@@ -780,9 +780,9 @@ button { font: inherit; color: inherit; }
 .links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; }
 .links-top { z-index: 2000001; }
 /* Twine: a round cord, lit from above (lighter top half), with darker quick wraps across it. */
-.link-line { fill: none; stroke: #9d5c33; stroke-width: 6px; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 2px 2px rgba(0, 4, 14, .4)); }
-.link-shine { fill: none; stroke: #b36e3e; stroke-width: 2.6px; stroke-linecap: round; vector-effect: non-scaling-stroke; transform: translateY(-1.3px); pointer-events: none; }
-.link-twist { fill: none; stroke: #8a4a22; stroke-width: 6px; stroke-dasharray: 1.4 32.2; stroke-dashoffset: -12; stroke-linecap: butt; vector-effect: non-scaling-stroke; pointer-events: none; }
+.link-line { fill: none; stroke: #9d5c33; stroke-width: 4.2px; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 2px 2px rgba(0, 4, 14, .4)); }
+.link-shine { fill: none; stroke: #b36e3e; stroke-width: 1.8px; stroke-linecap: round; vector-effect: non-scaling-stroke; transform: translateY(-.9px); pointer-events: none; }
+.link-twist { fill: none; stroke: #8a4a22; stroke-width: 4.2px; stroke-dasharray: 1.4 19.6; stroke-dashoffset: -8; stroke-linecap: butt; vector-effect: non-scaling-stroke; pointer-events: none; }
 .link-glow { fill: none; stroke: transparent; stroke-width: 12px; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke .15s; }
 .link-end { fill: #8a4a22; }
 .link-hit { fill: none; stroke: transparent; stroke-width: 16px; pointer-events: stroke; cursor: pointer; }
