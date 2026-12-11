@@ -794,10 +794,12 @@ button { font: inherit; color: inherit; }
   width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; touch-action: none;
 }
 .link-dot {
+  width: 24px; height: 24px; margin: -12px 0 0 -12px; display: grid; place-items: center;
   background: var(--accent); box-shadow: 0 0 0 3px rgba(11, 26, 51, .85), 0 2px 8px rgba(0, 0, 0, .4);
   animation: link-dot-in .2s ease-out both;
 }
-.link-dot::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; } /* bigger finger target */
+.link-dot svg { display: block; pointer-events: none; }
+.link-dot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; } /* bigger finger target */
 .link-dot:hover { filter: brightness(1.15); }
 @keyframes link-dot-in { from { opacity: 0; } }
 .link-delete {

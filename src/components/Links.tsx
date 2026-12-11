@@ -89,7 +89,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
   });
 
   const src = selected && byId.get(selected) && byId.get(selected)!.kind !== 'link' ? box(selected) : null;
-  const dotAt = src ? { x: src.x + src.w + 16, y: src.y + src.h / 2 } : null;
+  const dotAt = src ? { x: src.x + src.w + 20, y: src.y + src.h / 2 } : null;
   const draftFrom = draft ? box(draft.from) : null;
   const draftTo = draft?.target ? box(draft.target) : null;
   const sel = shown.find((s) => s.id === selected);
@@ -132,7 +132,14 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             setDraft({ from: selected!, to: toWorld(e.clientX, e.clientY), target: null });
           }}
-        />
+        >
+          {/* a little loose string with a knot at each end */}
+          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <path d="M4.5 15.5 C8 15.5 6 9.5 10 10 S12.5 4.5 15.5 4.5" fill="none" stroke="#0b1a33" strokeWidth="1.9" strokeLinecap="round" />
+            <circle cx="4.5" cy="15.5" r="2.1" fill="#0b1a33" />
+            <circle cx="15.5" cy="4.5" r="2.1" fill="#0b1a33" />
+          </svg>
+        </button>
       )}
       {sel && (
         <button
