@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Item } from '../types';
+import { store } from '../store';
 
 /** A link is stored as an item of kind 'link' whose body is {"a": id, "b": id}. */
 export function linkEnds(it: Item): { a: string; b: string } | null {
@@ -26,6 +27,20 @@ function curve(A: Box, B: Box | Pt) {
   const k = Math.max(30, Math.min(160, Math.hypot(p1.x - p0.x, p1.y - p0.y) * 0.4));
   const c0 = horiz ? { x: p0.x + sx * k, y: p0.y } : { x: p0.x, y: p0.y + sy * k };
   const c1 = horiz ? { x: p1.x - sx * k, y: p1.y } : { x: p1.x, y: p1.y - sy * k };
+  return {
+    d: `M${p0.x} ${p0.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${p1.x} ${p1.y}`,
+    p0, p1,
+    mid: { x: (p0.x + 3 * c0.x + 3 * c1.x + p1.x) / 8, y: (p0.y + 3 * c0.y + 3 * c1.y + p1.y) / 8 },
+  };
+}
+
+/** Detective-board string: pinned near the top of each item, sagging under its own weight. */
+function hang(A: Box, B: Box) {
+  const p0 = { x: A.x + A.w / 2, y: A.y + 12 }, p1 = { x: B.x + B.w / 2, y: B.y + 12 };
+  const dx = p1.x - p0.x;
+  // The wider the span, the more it droops; a near-vertical string barely sags.
+  const sag = Math.min(180, 10 + Math.abs(dx) * 0.22);
+  const c0 = { x: p0.x + dx * 0.3, y: p0.y + sag }, c1 = { x: p1.x - dx * 0.3, y: p1.y + sag };
   return {
     d: `M${p0.x} ${p0.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${p1.x} ${p1.y}`,
     p0, p1,
@@ -85,7 +100,8 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
   const shown = links.flatMap((l) => {
     const e = linkEnds(l);
     const A = e && box(e.a), B = e && box(e.b);
-    return A && B ? [{ id: l.id, ...curve(A, B) }] : [];
+    const red = l.color === 'red';
+    return A && B ? [{ id: l.id, red, ...(red ? hang(A, B) : curve(A, B)) }] : [];
   });
 
   const src = selected && byId.get(selected) && byId.get(selected)!.kind !== 'link' ? box(selected) : null;
@@ -97,7 +113,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
   return (
     <>
       <svg ref={ref} className="links" width="1" height="1">
-        {shown.map((s) => (
+        {shown.filter((s) => !s.red).map((s) => (
           <g key={s.id} className={`link${s.id === selected ? ' selected' : ''}`}>
             <path className="link-hit" d={s.d}
               onPointerDown={(e) => { e.stopPropagation(); (document.activeElement as HTMLElement | null)?.blur?.(); onSelect(s.id); }} />
@@ -111,6 +127,22 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
         ))}
       </svg>
       <svg className="links links-top" width="1" height="1">
+        {shown.filter((s) => s.red).map((s) => (
+          <g key={s.id} className={`link red${s.id === selected ? ' selected' : ''}`}>
+            <path className="link-hit" d={s.d}
+              onPointerDown={(e) => { e.stopPropagation(); (document.activeElement as HTMLElement | null)?.blur?.(); onSelect(s.id); }} />
+            <path className="link-glow" d={s.d} />
+            <path className="link-line" d={s.d} />
+            <path className="link-shine" d={s.d} />
+            {[s.p0, s.p1].map((p, i) => (
+              <g key={i} className="link-pin">
+                <circle cx={p.x} cy={p.y + 1.5} r={5} className="link-pin-shadow" />
+                <circle cx={p.x} cy={p.y} r={4.6} className="link-pin-head" />
+                <circle cx={p.x - 1.4} cy={p.y - 1.5} r={1.5} className="link-pin-shine" />
+              </g>
+            ))}
+          </g>
+        ))}
         {draft && draftFrom && (() => {
           const c = curve(draftFrom, draftTo ?? draft.to);
           return (
@@ -138,27 +170,25 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             setDraft({ from: selected!, to: toWorld(e.clientX, e.clientY), target: null });
           }}
         >
-          {/* a little coil of twine (Abe's drawing) */}
-          <svg viewBox="-4 -4 157 150" width="24.5" height="24.5" aria-hidden="true" fill="none" strokeWidth="16">
-            <path d="M85.5328 76.8343C107.965 65.5689 151.986 42.195 125.986 16.195C99.9858 -9.80497 77.0732 32.1884 67.4527 57.1423" stroke="#9E5020" />
-            <path d="M76.8342 85.5327C65.5689 107.965 42.195 151.986 16.195 125.986C-9.80503 99.9857 32.1884 77.0732 57.1422 67.4527" stroke="#9E5020" />
-            <path d="M72.9442 75.5836C86.2614 70.0446 118.411 64.482 140.473 86.5437" strokeLinecap="round" stroke="#BC6731" />
-            <path d="M31.9468 60.6952L82.9468 111.695" strokeLinecap="round" stroke="#BC6731" />
-            <path d="M42.9468 49.6952L93.9468 100.695" strokeLinecap="round" stroke="#C76C34" />
-            <path d="M53.9468 38.6952L104.947 89.6952" strokeLinecap="round" stroke="#CC7843" />
-          </svg>
+          <TwineIcon size={24.5} />
         </button>
       )}
       {sel && (
-        <button
-          className="link-delete"
-          aria-label="Remove this connection"
+        <div
+          className="link-tools"
           style={{ transform: `translate(${sel.mid.x}px, ${sel.mid.y}px) scale(${1 / Math.max(zoom, 0.6)})` }}
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => onDelete(sel.id)}
         >
-          ×
-        </button>
+          <button className="link-delete" aria-label="Remove this connection" onClick={() => onDelete(sel.id)}>×</button>
+          <button
+            className="link-style"
+            title={sel.red ? 'Back to twine' : 'Red string'}
+            aria-label={sel.red ? 'Change to twine' : 'Change to red string'}
+            onClick={() => store.updateItem(sel.id, { color: sel.red ? '' : 'red' })}
+          >
+            {sel.red ? <TwineIcon size={22} /> : <RedStringIcon size={28} />}
+          </button>
+        </div>
       )}
       <LinkDrag
         draft={draft}
@@ -171,6 +201,34 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
         }}
       />
     </>
+  );
+}
+
+/** A little coil of twine (Abe's drawing). */
+function TwineIcon({ size }: { size: number }) {
+  return (
+    <svg viewBox="-4 -4 157 150" width={size} height={size} aria-hidden="true" fill="none" strokeWidth="16">
+      <path d="M85.5328 76.8343C107.965 65.5689 151.986 42.195 125.986 16.195C99.9858 -9.80497 77.0732 32.1884 67.4527 57.1423" stroke="#9E5020" />
+      <path d="M76.8342 85.5327C65.5689 107.965 42.195 151.986 16.195 125.986C-9.80503 99.9857 32.1884 77.0732 57.1422 67.4527" stroke="#9E5020" />
+      <path d="M72.9442 75.5836C86.2614 70.0446 118.411 64.482 140.473 86.5437" strokeLinecap="round" stroke="#BC6731" />
+      <path d="M31.9468 60.6952L82.9468 111.695" strokeLinecap="round" stroke="#BC6731" />
+      <path d="M42.9468 49.6952L93.9468 100.695" strokeLinecap="round" stroke="#C76C34" />
+      <path d="M53.9468 38.6952L104.947 89.6952" strokeLinecap="round" stroke="#CC7843" />
+    </svg>
+  );
+}
+
+/** A red string tied in a bow (Abe's drawing). */
+function RedStringIcon({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 94 74" width={size} height={size * 74 / 94} aria-hidden="true" fill="none">
+      <path d="M50 36.5C56.6667 39.25 70 48.65 70 64.25" strokeWidth="8" strokeLinecap="round" stroke="#BB0000" />
+      <path d="M44 36.5C37.3333 39.25 24 48.65 24 64.25" strokeWidth="8" strokeLinecap="round" stroke="#BB0000" />
+      <path d="M50 39.5C75.1825 39.5 92.8094 21.7632 83.4561 11.2824C74.1027 0.801634 53.4609 22.5881 50 32.6472" strokeWidth="8" stroke="#D30000" />
+      <path d="M44 39.5C18.8175 39.5 1.19058 21.7632 10.5439 11.2824C19.8973 0.801634 40.5391 22.5881 44 32.6472" strokeWidth="8" stroke="#D30000" />
+      <path d="M47.6802 17.5C47.6802 15.7201 45.5988 14.2771 43.0313 14.2771C40.4637 14.2771 38.3823 15.7201 38.3823 17.5L43.0312 17.5L47.6802 17.5ZM38.3823 42.5C38.3823 44.2799 40.4637 45.7229 43.0312 45.7229C45.5988 45.7229 47.6802 44.2799 47.6802 42.5L43.0312 42.5L38.3823 42.5ZM43.0312 17.5L38.3823 17.5L38.3823 42.5L43.0312 42.5L47.6802 42.5L47.6802 17.5L43.0312 17.5Z" fill="#E30000" />
+      <path d="M55.4586 17.5C55.4586 15.7201 53.3771 14.2771 50.8096 14.2771C48.242 14.2771 46.1606 15.7201 46.1606 17.5L50.8096 17.5L55.4586 17.5ZM46.1606 42.5C46.1606 44.2799 48.242 45.7229 50.8096 45.7229C53.3771 45.7229 55.4586 44.2799 55.4586 42.5L50.8096 42.5L46.1606 42.5ZM50.8096 17.5L46.1606 17.5L46.1606 42.5L50.8096 42.5L55.4586 42.5L55.4586 17.5L50.8096 17.5Z" fill="#F31919" />
+    </svg>
   );
 }
 

@@ -804,7 +804,24 @@ button { font: inherit; color: inherit; }
 .link-dot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; } /* bigger finger target */
 .link-dot:hover { filter: brightness(1.15); }
 @keyframes link-dot-in { from { opacity: 0; } }
+/* Red detective-board string, pinned on top of the items. */
+.link.red .link-line { stroke: #b80000; stroke-width: 2.2px; filter: drop-shadow(0 3px 2px rgba(0, 4, 14, .45)); }
+.link.red .link-shine { stroke: #e52a2a; stroke-width: .9px; transform: translateY(-.5px); }
+.link.red:hover .link-glow { stroke: rgba(229, 42, 42, .22); }
+.link-pin-head { fill: #d81313; }
+.link-pin-shine { fill: rgba(255, 255, 255, .55); }
+.link-pin-shadow { fill: rgba(0, 4, 14, .35); }
+.link-tools {
+  position: absolute; left: 0; top: 0; z-index: 2000002; display: flex; gap: 8px; align-items: center;
+  translate: -50% -50%; transform-origin: 0 0;
+}
+.link-style {
+  display: grid; place-items: center; width: 36px; height: 30px; padding: 0; border: none; border-radius: 15px; cursor: pointer;
+  background: #0b1a33; box-shadow: 0 0 0 1.5px var(--accent), 0 2px 8px rgba(0, 0, 0, .4);
+}
+.link-style:hover { background: #142a4f; }
 .link-delete {
-  width: 22px; height: 22px; margin: -11px 0 0 -11px; cursor: pointer;
+  position: static !important; margin: 0 !important;
+  width: 22px; height: 22px; cursor: pointer;
   background: #0b1a33; color: #fff; font-size: 15px; line-height: 22px; box-shadow: 0 0 0 1.5px var(--accent), 0 2px 8px rgba(0, 0, 0, .4);
 }
