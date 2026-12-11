@@ -34,13 +34,16 @@ function curve(A: Box, B: Box | Pt) {
   };
 }
 
-/** Detective-board string: pinned near the top of each item, sagging under its own weight. */
+/** Detective-board string: pinned where the twine would attach, sagging under its own weight. */
 function hang(A: Box, B: Box) {
-  const p0 = { x: A.x + A.w / 2, y: A.y + 12 }, p1 = { x: B.x + B.w / 2, y: B.y + 12 };
+  // Same attachment points as the twine: the sides of the two items that face each other.
+  const { p0, p1 } = curve(A, B);
   const dx = p1.x - p0.x;
   // The wider the span, the more it droops; a near-vertical string barely sags.
   const sag = Math.min(180, 10 + Math.abs(dx) * 0.22);
-  const c0 = { x: p0.x + dx * 0.3, y: p0.y + sag }, c1 = { x: p1.x - dx * 0.3, y: p1.y + sag };
+  // Don't let the string swing far below its lower pin (it would hook back up).
+  const floor = Math.max(p0.y, p1.y) + sag * 0.4;
+  const c0 = { x: p0.x + dx * 0.3, y: Math.min(p0.y + sag, floor) }, c1 = { x: p1.x - dx * 0.3, y: Math.min(p1.y + sag, floor) };
   return {
     d: `M${p0.x} ${p0.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${p1.x} ${p1.y}`,
     p0, p1,
