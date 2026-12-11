@@ -16,6 +16,28 @@ import { redeemLinkCode, useSync } from './sync';
 
 const PHOTO_WIDTH = 320;
 
+/** Which item a thumbtack is pushed into: whatever is under its point. */
+function itemUnderPin(pinId: string): string {
+  const el = document.querySelector<HTMLElement>(`.layer > .item[data-id="${pinId}"]`);
+  if (!el) return '';
+  const r = el.getBoundingClientRect();
+  const k = r.width / 30; // the tack is drawn 30 wide; its point is at (14.5, 36)
+  const x = r.left + 14.5 * k, y = r.top + 36 * k;
+  for (const hit of document.elementsFromPoint(x, y)) {
+    const it = (hit as HTMLElement).closest?.('.layer > .item[data-id]') as HTMLElement | null;
+    if (!it || it.dataset.kind === 'pin') continue;
+    return it.dataset.id!;
+  }
+  return '';
+}
+
+/** Items held by a thumbtack. */
+function lockedSet(items: Record<string, Item>): Set<string> {
+  const out = new Set<string>();
+  for (const it of Object.values(items)) if (it.kind === 'pin' && it.body && items[it.body]) out.add(it.body);
+  return out;
+}
+
 export function App() {
   const doc = useDoc();
   const [folder, setFolder] = useState<string>(() => {
@@ -252,18 +274,34 @@ export function App() {
     return { x: (window.innerWidth / 2 - v.x) / v.zoom, y: (window.innerHeight / 2 - v.y) / v.zoom };
   };
 
+  /** Push a tack in: it holds whatever is under its point (or nothing). */
+  const pushPin = useCallback((pinId: string) => {
+    const target = itemUnderPin(pinId);
+    const pin = store.get().items[pinId];
+    if (!pin) return;
+    const changed = pin.body !== target;
+    if (changed) store.updateItem(pinId, { body: target });
+    store.bringToFront(pinId);
+    if (target && changed) setToast('Pinned in place. Drag the tack away to unpin it.');
+  }, []);
+
   const create = useCallback(
     (kind: ItemKind, wx?: number, wy?: number) => {
       const c = viewCenter();
       const cx = wx ?? c.x + (Math.random() * 40 - 20);
       const cy = wy ?? c.y + (Math.random() * 40 - 20);
+      if (kind === 'pin') {
+        const pin = store.addItem('pin', cx - 14.5, cy - 36, { parent: folderRef.current });
+        requestAnimationFrame(() => pushPin(pin.id));
+        return;
+      }
       const [w, h] = kind === 'note' ? [240, 160] : kind === 'folder' ? [200, 150] : kind === 'sketch' ? [300, 230] : [140, 36];
       const item = store.addItem(kind, cx - w / 2, cy - h / 2, { parent: folderRef.current, ...(kind === 'sketch' ? { w, h } : {}) });
       setSelected(item.id);
       setEditing(item.id);
       snapAfterRender(item.id);
     },
-    [snapAfterRender],
+    [snapAfterRender, pushPin],
   );
 
   const addPhotos = useCallback(
@@ -331,6 +369,7 @@ export function App() {
 
   const onDelete = useCallback((id: string) => {
     const it = store.get().items[id];
+    if (lockedSet(store.get().items).has(id)) { setToast('This is pinned. Drag the tack away first.'); return; }
     if (it?.kind === 'folder' && Object.values(store.get().items).some((c) => c.parent === id)) {
       setConfirmFolderDelete(id);
       return;
@@ -344,6 +383,7 @@ export function App() {
   // The item a merge is waiting on, with its screen box from before it started to shrink.
   const mergeBox = useRef<{ id: string; r: DOMRect } | null>(null);
   const dropTargetAt = useCallback((dragId: string, pt: { x: number; y: number }): string | null => {
+    if (store.get().items[dragId]?.kind === 'pin') return null;
     const mb = mergeBox.current;
     if (mb && mb.id !== dragId) {
       const { r } = mb, mx = r.width * 0.22, my = r.height * 0.22;
@@ -361,7 +401,8 @@ export function App() {
       }
       // Held right on top of another item: the two can become a new folder.
       const other = (el as HTMLElement).closest?.('.layer .item[data-id]') as HTMLElement | null;
-      if (other && other.dataset.id !== dragId && other.dataset.kind !== 'folder') {
+      if (other && other.dataset.id !== dragId && other.dataset.kind !== 'folder' && other.dataset.kind !== 'pin') {
+        if (lockedSet(store.get().items).has(other.dataset.id!)) return null;
         if (store.get().items[dragId]?.kind === 'folder') return null;
         const r = other.getBoundingClientRect();
         const mx = r.width * 0.22, my = r.height * 0.22;
@@ -394,6 +435,11 @@ export function App() {
   const onDragOver = useCallback(
     (id: string, pt: { x: number; y: number } | null) => {
       setDragging(pt ? id : null);
+      if (store.get().items[id]?.kind === 'pin') {
+        const away = !!pt && !!document.elementFromPoint(pt.x, pt.y)?.closest('.toolbar');
+        document.body.classList.toggle('tack-away', away);
+        return;
+      }
       const raw = pt ? dropTargetAt(id, pt) : null;
       if (raw?.startsWith('merge:')) {
         if (mergeWait.current?.target === raw) return;
@@ -465,6 +511,14 @@ export function App() {
 
   const onDropAt = useCallback(
     (id: string, pt: { x: number; y: number }) => {
+      if (store.get().items[id]?.kind === 'pin') {
+        document.body.classList.remove('tack-away');
+        if (document.elementFromPoint(pt.x, pt.y)?.closest('.toolbar')) {
+          store.deleteItem(id); // dropped back in the toolbar: put away
+          setSelected(null);
+        } else requestAnimationFrame(() => pushPin(id));
+        return true;
+      }
       const target = dropTargetAt(id, pt);
       const held = dropOnRef.current;
       setDropOn(null);
@@ -511,7 +565,7 @@ export function App() {
       setToast(`Moved to ${name}.`);
       return true;
     },
-    [dropTargetAt, mergeIntoFolder],
+    [dropTargetAt, mergeIntoFolder, pushPin],
   );
 
   // Clean up empty notes and snippets when you leave them, like Keep does.
@@ -594,6 +648,7 @@ export function App() {
   const items = Object.values(doc.items)
     .filter((it) => it.kind !== 'link' && effectiveParent(doc.items, it) === folder)
     .sort((a, b) => a.z - b.z);
+  const locked = lockedSet(doc.items);
   const childCounts: Record<string, number> = {};
   for (const it of Object.values(doc.items)) if (it.parent) childCounts[it.parent] = (childCounts[it.parent] ?? 0) + 1;
   const path = folderPath(doc.items, folder);
@@ -722,6 +777,7 @@ export function App() {
             dropTarget={dropOn === it.id}
             merge={mergeHint?.id === it.id ? (mergeHint.ready ? 'ready' : 'arm') : undefined}
             pose={mergePose(it)}
+            locked={locked.has(it.id)}
             shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:' && !dropOn.startsWith('merge:')}
             sketchPen={editing === it.id && it.kind === 'sketch' ? sketchPen : undefined}
           />
@@ -774,6 +830,7 @@ export function App() {
         onAddSnippet={() => create('snippet')}
         onAddFolder={() => create('folder')}
         onAddSketch={() => create('sketch')}
+        onAddPin={() => create('pin')}
         onAddPhotos={(files, at) => {
           const v = vRef.current;
           addPhotos(files, at ? { x: (at.x - v.x) / v.zoom, y: (at.y - v.y) / v.zoom } : undefined);

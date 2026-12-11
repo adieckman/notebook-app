@@ -1,4 +1,4 @@
-export type ItemKind = 'note' | 'snippet' | 'photo' | 'folder' | 'drawing' | 'sketch' | 'link';
+export type ItemKind = 'note' | 'snippet' | 'photo' | 'folder' | 'drawing' | 'sketch' | 'link' | 'pin';
 
 /** A thing placed on the canvas. Positions are in world units (zoom 1 = 1px). */
 export interface Item {

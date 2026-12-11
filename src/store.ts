@@ -26,7 +26,7 @@ export function newId(): string {
 }
 
 export function normalizeItem(id: string, it: Partial<Item> | null | undefined): Item | null {
-  if (!it || !['note', 'snippet', 'photo', 'folder', 'drawing', 'sketch', 'link'].includes(it.kind as string)) return null;
+  if (!it || !['note', 'snippet', 'photo', 'folder', 'drawing', 'sketch', 'link', 'pin'].includes(it.kind as string)) return null;
   return {
     id,
     kind: it.kind as Item['kind'],

@@ -4,6 +4,7 @@ import { ANCHORS, ANCHOR_NAMES } from '../snap';
 import { SyncPanel } from './SyncPanel';
 import { useSync } from '../sync';
 import { THEMES } from '../themes';
+import { Thumbtack } from './ItemView';
 
 interface Props {
   zoom: number;
@@ -14,7 +15,8 @@ interface Props {
   onAddSnippet: () => void;
   onAddPhotos: (files: File[], at?: { x: number; y: number }) => void;
   /** A tool dragged out of the toolbar and dropped at a screen point. */
-  onDropTool: (kind: 'note' | 'snippet' | 'folder' | 'sketch', x: number, y: number) => void;
+  onDropTool: (kind: 'note' | 'snippet' | 'folder' | 'sketch' | 'pin', x: number, y: number) => void;
+  onAddPin: () => void;
   onAddFolder: () => void;
   onAddSketch: () => void;
   onZoom: (factor: number) => void;
@@ -50,7 +52,7 @@ export function Toolbar(p: Props) {
   }, [page]);
 
   // Drag a tool out of the toolbar to place it; a plain tap still adds it in the middle.
-  type Tool = 'note' | 'snippet' | 'folder' | 'photo' | 'sketch';
+  type Tool = 'note' | 'snippet' | 'folder' | 'photo' | 'sketch' | 'pin';
   const [ghost, setGhost] = useState<{ kind: Tool; x: number; y: number; over: boolean } | null>(null);
   const photoAt = useRef<{ x: number; y: number } | undefined>(undefined);
   const dragged = useRef(false);
@@ -117,6 +119,9 @@ export function Toolbar(p: Props) {
       </button>
       <button className="tb-btn tb-primary tb-drag" {...drag('sketch', p.onAddSketch)} title="New sketchpad (K) or drag onto the canvas">
         <span className="swatch-sketch" /> <span className="tb-label">Sketchpad</span>
+      </button>
+      <button className="tb-btn tb-primary tb-drag" {...drag('pin', p.onAddPin)} title="Thumbtack: drag onto an item to pin it in place">
+        <span className="tb-tack"><Thumbtack size={13} /></span> <span className="tb-label">Tack</span>
       </button>
       <button className={`tb-btn tb-primary${p.penOn ? ' on active' : ''}`} onClick={p.onPen} title="Pen (P)" aria-pressed={p.penOn}>
         <svg className="flat-icon" viewBox="0 0 18 18" width="17" height="17" aria-hidden="true">

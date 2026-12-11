@@ -28,6 +28,8 @@ interface Props {
   merge?: 'arm' | 'ready';
   /** Ready to merge: where this item tucks into the ghost folder (offset in world units, and scale). */
   pose?: { dx: number; dy: number; s: number };
+  /** Held in place by a thumbtack: can't be moved, resized or deleted. */
+  locked?: boolean;
   /** Set only while this Sketch card is open for drawing. */
   sketchPen?: { color: string; size: number };
 }
@@ -124,7 +126,7 @@ function SketchPad({ zoom, pen, onStroke }: { zoom: number; pen: { color: string
   );
 }
 
-export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, merge, pose, sketchPen }: Props) {
+export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, merge, pose, locked, sketchPen }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const snippetRef = useRef<HTMLTextAreaElement>(null);
@@ -196,6 +198,11 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     const dx = e.clientX - d.sx;
     const dy = e.clientY - d.sy;
     if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (locked) {
+      // Pinned: it stays put, and gives a little tug against the tack so you know why.
+      if (!d.moved) { d.moved = true; const el = rootRef.current; if (el) { delete el.dataset.tug; void el.offsetWidth; el.dataset.tug = ''; } }
+      return;
+    }
     if (!d.moved) {
       d.moved = true;
       // Moving a Sketch card by its top strip keeps it open for drawing.
@@ -205,7 +212,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     let y = d.iy + dy / zoom;
     // Hold Alt/Option to place freely even when snapping is on.
     const el = rootRef.current;
-    if (el && !e.altKey) ({ x, y } = snapTo(x, y, el.offsetWidth, el.offsetHeight));
+    if (el && !e.altKey && item.kind !== 'pin') ({ x, y } = snapTo(x, y, el.offsetWidth, el.offsetHeight));
     onChange(item.id, { x, y });
     onDragOver(item.id, { x: e.clientX, y: e.clientY });
   };
@@ -214,6 +221,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
+    if (d.moved && locked) return;
     if (d.moved) {
       onDragOver(item.id, null);
       if (onDropAt(item.id, { x: e.clientX, y: e.clientY })) return;
@@ -299,13 +307,14 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     'data-shrink': shrink ? '' : undefined,
     'data-merge': merge,
     'data-merge-pose': pose ? '' : undefined,
+    'data-locked': locked ? '' : undefined,
     onPointerDown,
     onKeyDown,
     style: {
       transform: `translate(${item.x}px, ${item.y}px) translate(var(--mdx, 0px), var(--mdy, 0px)) rotate(calc(${item.rotation}deg + var(--wig, 0deg))) scale(var(--ms, 1))`,
       ...(pose ? { ['--mdx' as string]: `${pose.dx}px`, ['--mdy' as string]: `${pose.dy}px`, ['--ms' as string]: pose.s } : null),
       // Ink sits above notes like annotations; it only catches taps on the lines themselves.
-      zIndex: item.kind === 'drawing' ? item.z + 1_000_000 : item.z,
+      zIndex: item.kind === 'pin' ? item.z + 1_500_000 : item.kind === 'drawing' ? item.z + 1_000_000 : item.z,
       transformOrigin: shrink && !pose ? `${grab.current.x}px ${grab.current.y}px` : undefined,
       ['--paper' as string]: colorHex(item.kind, item.color),
     } as React.CSSProperties,
@@ -444,6 +453,14 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     );
   }
 
+  if (item.kind === 'pin') {
+    return (
+      <div {...common} className={`item pin${selected ? ' selected' : ''}${item.body ? ' holding' : ''}`} title={item.body ? 'Pinned in place. Drag the tack away to unpin.' : 'Drop on an item to pin it in place'}>
+        <Thumbtack />
+      </div>
+    );
+  }
+
   if (item.kind === 'drawing') {
     return (
       <div {...common} className={`item drawing${selected ? ' selected' : ''}`} style={{ ...common.style, width: item.w, height: item.h }}>
@@ -551,5 +568,23 @@ function ResizeHandle({ item, zoom, onChange }: { item: Item; zoom: number; onCh
         <path d="M6 13h7V6M13 13L4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </button>
+  );
+}
+
+/** Abe's thumbtack. The point goes in at (14.5, 36). */
+export function Thumbtack({ size = 30 }: { size?: number }) {
+  return (
+    <svg className="thumbtack" width={size} height={size * 1.5} viewBox="0 0 30 45" fill="none" aria-hidden="true">
+      <g className="thumbtack-shadow" opacity="0.2" style={{ mixBlendMode: 'multiply' }}>
+        <circle cx="14.5002" cy="36.5" r="6.8" fill="black" />
+      </g>
+      <ellipse cx="14.4355" cy="34.6938" rx="3.11515" ry="5.7111" fill="#5B4734" />
+      <circle cx="14.5342" cy="26.999" r="11.6299" fill="#A91A0E" />
+      <ellipse cx="14.5342" cy="25.3376" rx="11.6299" ry="9.96847" fill="#D63929" />
+      <ellipse cx="14.5336" cy="23.8837" rx="10.1761" ry="8.72241" fill="#931106" />
+      <circle cx="14.5374" cy="14.5374" r="14.5374" fill="#A91A0E" />
+      <ellipse cx="14.5374" cy="12.4606" rx="14.5374" ry="12.4606" fill="#D63929" />
+      <ellipse cx="14.5369" cy="12.4608" rx="8.72241" ry="7.47635" fill="#E84736" />
+    </svg>
   );
 }
