@@ -13,13 +13,20 @@ function emptyDoc(): NotebookDoc {
   return { version: 1, items: {}, grid: { ...DEFAULT_GRID }, snap: { ...DEFAULT_SNAP }, settingsUpdatedAt: 0, deleted: {} };
 }
 
+/** Links that touch an item. */
+function linksTo(id: string): string[] {
+  return Object.values(doc.items)
+    .filter((it) => it.kind === 'link' && (() => { try { const v = JSON.parse(it.body); return v.a === id || v.b === id; } catch { return false; } })())
+    .map((it) => it.id);
+}
+
 export function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
 export function normalizeItem(id: string, it: Partial<Item> | null | undefined): Item | null {
-  if (!it || !['note', 'snippet', 'photo', 'folder', 'drawing', 'sketch'].includes(it.kind as string)) return null;
+  if (!it || !['note', 'snippet', 'photo', 'folder', 'drawing', 'sketch', 'link'].includes(it.kind as string)) return null;
   return {
     id,
     kind: it.kind as Item['kind'],
@@ -159,15 +166,30 @@ export const store = {
       changed.push(it.id);
       i++;
     }
+    const deleted = { ...doc.deleted, [id]: now };
+    for (const l of linksTo(id)) { delete items[l]; deleted[l] = now; changed.push(l); }
     delete items[id];
-    commit({ ...doc, items, deleted: { ...doc.deleted, [id]: now } }, changed);
+    commit({ ...doc, items, deleted }, changed);
   },
 
   deleteItem(id: string) {
     if (!doc.items[id]) return;
     const items = { ...doc.items };
-    delete items[id];
-    commit({ ...doc, items, deleted: { ...doc.deleted, [id]: Date.now() } }, [id]);
+    const now = Date.now();
+    const gone = [id, ...linksTo(id)];
+    const deleted = { ...doc.deleted };
+    for (const g of gone) { delete items[g]; deleted[g] = now; }
+    commit({ ...doc, items, deleted }, gone);
+  },
+
+  /** Connect two items with a line (no duplicates). */
+  addLink(a: string, b: string) {
+    if (a === b || !doc.items[a] || !doc.items[b]) return;
+    const exists = Object.values(doc.items).some((it) => {
+      if (it.kind !== 'link') return false;
+      try { const v = JSON.parse(it.body); return (v.a === a && v.b === b) || (v.a === b && v.b === a); } catch { return false; }
+    });
+    if (!exists) store.addItem('link', 0, 0, { body: JSON.stringify({ a, b }), z: 0 });
   },
 
   setGrid(patch: Partial<GridSettings>) {

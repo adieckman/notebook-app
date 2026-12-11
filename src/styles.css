@@ -775,3 +775,32 @@ button { font: inherit; color: inherit; }
 .merge-folder-svg path { fill: rgba(243, 200, 119, .3); stroke: #f3c877; stroke-width: 2px; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
 .merge-folder.ready .merge-folder-svg path { animation: merge-breathe 1s ease-in-out infinite; }
 @keyframes merge-breathe { 50% { fill: rgba(243, 200, 119, .45); } }
+
+/* ---------- connections between items ---------- */
+.links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; }
+.links-top { z-index: 2000001; }
+.link-line { fill: none; stroke: rgba(244, 241, 232, .62); stroke-width: 2px; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke .15s; }
+.link-end { fill: rgba(244, 241, 232, .85); }
+.link-hit { fill: none; stroke: transparent; stroke-width: 16px; pointer-events: stroke; cursor: pointer; }
+.link:hover .link-line { stroke: rgba(244, 241, 232, .9); }
+.link.selected .link-line { stroke: var(--accent); stroke-width: 2.5px; }
+.link.selected .link-end { fill: var(--accent); }
+.link.drafting .link-line { stroke: var(--accent); stroke-dasharray: 6 6; animation: link-march .5s linear infinite; }
+.link.drafting .link-end { fill: var(--accent); }
+.link-target { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; opacity: .8; }
+@keyframes link-march { to { stroke-dashoffset: -12; } }
+.link-dot, .link-delete {
+  position: absolute; left: 0; top: 0; z-index: 2000002; padding: 0; border: none; cursor: crosshair;
+  width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; touch-action: none;
+}
+.link-dot {
+  background: var(--accent); box-shadow: 0 0 0 3px rgba(11, 26, 51, .85), 0 2px 8px rgba(0, 0, 0, .4);
+  animation: link-dot-in .2s ease-out both;
+}
+.link-dot::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; } /* bigger finger target */
+.link-dot:hover { filter: brightness(1.15); }
+@keyframes link-dot-in { from { opacity: 0; } }
+.link-delete {
+  width: 22px; height: 22px; margin: -11px 0 0 -11px; cursor: pointer;
+  background: #0b1a33; color: #fff; font-size: 15px; line-height: 22px; box-shadow: 0 0 0 1.5px var(--accent), 0 2px 8px rgba(0, 0, 0, .4);
+}

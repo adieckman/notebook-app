@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Canvas, zoomAround } from './components/Canvas';
 import { PenLayer } from './components/PenLayer';
 import { Search } from './components/Search';
+import { Links } from './components/Links';
 import { absoluteStrokes, isNear, packStrokes, parseStrokes, PEN_COLORS, PEN_SIZES, penHex, type Stroke } from './drawing';
 import { ItemView } from './components/ItemView';
 import { Toolbar } from './components/Toolbar';
@@ -591,7 +592,7 @@ export function App() {
   };
 
   const items = Object.values(doc.items)
-    .filter((it) => effectiveParent(doc.items, it) === folder)
+    .filter((it) => it.kind !== 'link' && effectiveParent(doc.items, it) === folder)
     .sort((a, b) => a.z - b.z);
   const childCounts: Record<string, number> = {};
   for (const it of Object.values(doc.items)) if (it.parent) childCounts[it.parent] = (childCounts[it.parent] ?? 0) + 1;
@@ -602,7 +603,7 @@ export function App() {
   const openF = folder ? doc.items[folder] : undefined;
   const deskItems = openF
     ? Object.values(doc.items)
-        .filter((it) => it.id !== openF.id && effectiveParent(doc.items, it) === effectiveParent(doc.items, openF))
+        .filter((it) => it.kind !== 'link' && it.id !== openF.id && effectiveParent(doc.items, it) === effectiveParent(doc.items, openF))
         .sort((a, b) => a.z - b.z)
     : [];
   // The open folder's paper keeps its size while you move things around; it only grows to fit new items.
@@ -693,6 +694,15 @@ export function App() {
             </svg>
           </div>
         )}
+        <Links
+          all={doc.items}
+          visible={items}
+          selected={selected}
+          zoom={viewport.zoom}
+          onSelect={(id) => { setSelected(id); setEditing(null); }}
+          onCreate={(a, b) => store.addLink(a, b)}
+          onDelete={onDelete}
+        />
         {items.map((it) => (
           <ItemView
             key={it.id}
