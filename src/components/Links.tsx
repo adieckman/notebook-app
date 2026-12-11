@@ -139,7 +139,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
           }}
         >
           {/* a little coil of twine (Abe's drawing) */}
-          <svg viewBox="-4 -4 157 150" width="17" height="17" aria-hidden="true" fill="none" strokeWidth="16">
+          <svg viewBox="-4 -4 157 150" width="20.5" height="20.5" aria-hidden="true" fill="none" strokeWidth="16">
             <path d="M85.5328 76.8343C107.965 65.5689 151.986 42.195 125.986 16.195C99.9858 -9.80497 77.0732 32.1884 67.4527 57.1423" stroke="#9E5020" />
             <path d="M76.8342 85.5327C65.5689 107.965 42.195 151.986 16.195 125.986C-9.80503 99.9857 32.1884 77.0732 57.1422 67.4527" stroke="#9E5020" />
             <path d="M72.9442 75.5836C86.2614 70.0446 118.411 64.482 140.473 86.5437" strokeLinecap="round" stroke="#BC6731" />

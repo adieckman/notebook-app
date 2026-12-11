@@ -797,10 +797,10 @@ button { font: inherit; color: inherit; }
 }
 .link-dot {
   width: 24px; height: 24px; margin: -12px 0 0 -12px; display: grid; place-items: center;
-  background: #f6efe2; box-shadow: 0 0 0 1.5px #cc7843, 0 2px 8px rgba(0, 0, 0, .45);
+  background: none; box-shadow: none;
   animation: link-dot-in .2s ease-out both;
 }
-.link-dot svg { display: block; pointer-events: none; }
+.link-dot svg { display: block; pointer-events: none; filter: drop-shadow(0 1.5px 2px rgba(0, 4, 14, .55)); }
 .link-dot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; } /* bigger finger target */
 .link-dot:hover { filter: brightness(1.15); }
 @keyframes link-dot-in { from { opacity: 0; } }
