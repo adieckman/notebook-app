@@ -761,9 +761,9 @@ button { font: inherit; color: inherit; }
 .item[data-merge] { scale: 1.04; transition: scale .2s cubic-bezier(.2,.8,.2,1); animation: merge-wiggle .09s ease-in-out infinite alternate; }
 @keyframes merge-wiggle { from { rotate: -.45deg; } to { rotate: .45deg; } }
 /* The folder the two items are about to become, drawn as a dashed outline behind them. */
-.merge-folder { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: 0; scale: .9; transition: opacity .18s, scale .25s cubic-bezier(.2,1.4,.4,1); }
+.merge-folder { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1500000; opacity: 0; scale: .9; transition: opacity .18s, scale .25s cubic-bezier(.2,1.4,.4,1); }
 .merge-folder.ready { opacity: 1; scale: 1; }
 .merge-folder-svg { display: block; overflow: visible; }
-.merge-folder-svg path { fill: rgba(243, 200, 119, .2); stroke: rgba(243, 200, 119, .95); stroke-width: 2px; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.merge-folder-svg path { fill: rgba(243, 200, 119, .3); stroke: #f3c877; stroke-width: 2px; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
 .merge-folder.ready .merge-folder-svg path { animation: merge-breathe 1s ease-in-out infinite; }
-@keyframes merge-breathe { 50% { fill: rgba(243, 200, 119, .32); } }
+@keyframes merge-breathe { 50% { fill: rgba(243, 200, 119, .45); } }

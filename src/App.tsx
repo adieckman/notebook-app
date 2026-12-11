@@ -654,18 +654,12 @@ export function App() {
         {mergeHint && (
           <div
             className={`merge-folder${mergeHint.ready ? ' ready' : ''}`}
-            style={{ transform: `translate(${mergeHint.x - 30}px, ${mergeHint.y - 46}px)`, width: mergeHint.w + 60, height: mergeHint.h + 74 }}
+            style={{ transform: `translate(${mergeHint.x + mergeHint.w / 2 - 100}px, ${mergeHint.y + mergeHint.h / 2 - 75}px)` }}
           >
-            {(() => {
-              // One continuous folder outline: tab on the top left flowing into the body.
-              const w = mergeHint.w + 60, h = mergeHint.h + 74, t = 24, tw = Math.min(w * 0.4, 160), r = 10, i = 1;
-              const d = `M${i} ${t + r} V${h - r - i} Q${i} ${h - i} ${r + i} ${h - i} H${w - r - i} Q${w - i} ${h - i} ${w - i} ${h - r - i} V${t + r} Q${w - i} ${t} ${w - r - i} ${t} H${tw + 10} Q${tw} ${t} ${tw - 4} ${t - 8} L${tw - 10} ${i + 6} Q${tw - 12} ${i} ${tw - 20} ${i} H${r + i} Q${i} ${i} ${i} ${r + i} Z`;
-              return (
-                <svg width={w} height={h} className="merge-folder-svg">
-                  <path d={d} />
-                </svg>
-              );
-            })()}
+            {/* Exactly where, and how big, the new folder will be: 200×150 with a 78px tab. */}
+            <svg width={200} height={150} className="merge-folder-svg">
+              <path d="M1 19 V145 Q1 149 5 149 H195 Q199 149 199 145 V20 Q199 15 193 15 H84 Q80 15 78 11 L75 4 Q73 1 68 1 H6 Q1 1 1 6 Z" />
+            </svg>
           </div>
         )}
         {items.map((it) => (
