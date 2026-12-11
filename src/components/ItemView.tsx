@@ -456,7 +456,7 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
   if (item.kind === 'pin') {
     return (
       <div {...common} className={`item pin${selected ? ' selected' : ''}${item.body ? ' holding' : ''}`} title={item.body ? 'Pinned in place. Drag the tack away to unpin.' : 'Drop on an item to pin it in place'}>
-        <Thumbtack />
+        <Thumbtack size={24} />
       </div>
     );
   }

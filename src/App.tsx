@@ -291,7 +291,7 @@ export function App() {
       const cx = wx ?? c.x + (Math.random() * 40 - 20);
       const cy = wy ?? c.y + (Math.random() * 40 - 20);
       if (kind === 'pin') {
-        const pin = store.addItem('pin', cx - 14.5, cy - 36, { parent: folderRef.current });
+        const pin = store.addItem('pin', cx - 11.6, cy - 28.8, { parent: folderRef.current });
         requestAnimationFrame(() => pushPin(pin.id));
         return;
       }
