@@ -35,7 +35,7 @@ function curve(A: Box, B: Box | Pt) {
 }
 
 /** Detective-board string: pinned where the twine would attach, sagging under its own weight. */
-function hang(A: Box, B: Box) {
+function hang(A: Box, B: Box | Pt) {
   // Same attachment points as the twine: the sides of the two items that face each other.
   const { p0, p1 } = curve(A, B);
   const dx = p1.x - p0.x;
@@ -103,7 +103,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
   const shown = links.flatMap((l) => {
     const e = linkEnds(l);
     const A = e && box(e.a), B = e && box(e.b);
-    const red = l.color === 'red';
+    const red = l.color !== 'twine'; // red string is the default; 'twine' is the brown S-curve
     return A && B ? [{ id: l.id, red, ...(red ? hang(A, B) : curve(A, B)) }] : [];
   });
 
@@ -123,22 +123,19 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             <path className="link-glow" d={s.d} />
             <path className="link-line" d={s.d} />
             <path className="link-shine" d={s.d} />
-            {!s.red && <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={1.9} />}
-            {!s.red && <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={1.9} />}
+            {!s.red && <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={1.3} />}
+            {!s.red && <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={1.3} />}
           </g>
         ))}
       </svg>
       <svg className="links links-top" width="1" height="1">
         {draft && draftFrom && (() => {
-          const c = curve(draftFrom, draftTo ?? draft.to);
+          const c = hang(draftFrom, draftTo ?? draft.to);
           return (
-            <g className="link drafting">
+            <g className="link red drafting">
               {draftTo && <rect className="link-target" x={draftTo.x - 6} y={draftTo.y - 6} width={draftTo.w + 12} height={draftTo.h + 12} rx={10} />}
               <path className="link-line" d={c.d} />
               <path className="link-shine" d={c.d} />
-              <path className="link-twist" d={c.d} />
-              <circle className="link-end" cx={c.p0.x} cy={c.p0.y} r={1.9} />
-              <circle className="link-end" cx={c.p1.x} cy={c.p1.y} r={1.9} />
             </g>
           );
         })()}
@@ -156,7 +153,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             setDraft({ from: selected!, to: toWorld(e.clientX, e.clientY), target: null });
           }}
         >
-          <TwineIcon size={24.5} />
+          <RedStringIcon size={29} />
         </button>
       )}
       {sel && (
@@ -170,7 +167,7 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
             className="link-style"
             title={sel.red ? 'Back to twine' : 'Red string'}
             aria-label={sel.red ? 'Change to twine' : 'Change to red string'}
-            onClick={() => store.updateItem(sel.id, { color: sel.red ? '' : 'red' })}
+            onClick={() => store.updateItem(sel.id, { color: sel.red ? 'twine' : '' })}
           >
             {sel.red ? <TwineIcon size={22} /> : <RedStringIcon size={28} />}
           </button>
