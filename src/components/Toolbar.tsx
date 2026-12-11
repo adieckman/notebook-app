@@ -120,9 +120,6 @@ export function Toolbar(p: Props) {
       <button className="tb-btn tb-primary tb-drag" {...drag('sketch', p.onAddSketch)} title="New sketchpad (K) or drag onto the canvas">
         <span className="swatch-sketch" /> <span className="tb-label">Sketchpad</span>
       </button>
-      <button className="tb-btn tb-primary tb-drag" {...drag('pin', p.onAddPin)} title="Thumbtack: drag onto an item to pin it in place">
-        <span className="tb-tack"><Thumbtack size={13} /></span> <span className="tb-label">Tack</span>
-      </button>
       <button className={`tb-btn tb-primary${p.penOn ? ' on active' : ''}`} onClick={p.onPen} title="Pen (P)" aria-pressed={p.penOn}>
         <svg className="flat-icon" viewBox="0 0 18 18" width="17" height="17" aria-hidden="true">
           <g transform="rotate(45 9 9)">
@@ -132,6 +129,9 @@ export function Toolbar(p: Props) {
             <path d="M8.6 12.2 H9.4 L9 17.4 Z" fill="#1d3a8f" />
           </g>
         </svg> <span className="tb-label">Pen</span>
+      </button>
+      <button className="tb-btn tb-primary tb-drag" {...drag('pin', p.onAddPin)} aria-label="Thumbtack" title="Thumbtack: drag onto an item to pin it in place">
+        <span className="tb-tack"><Thumbtack size={15} /></span>
       </button>
       <input
         ref={photoRef}
