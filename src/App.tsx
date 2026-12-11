@@ -26,7 +26,7 @@ export function App() {
   });
   const [viewport, setViewport] = useState<Viewport>(() => loadViewport(folder));
   const [dropOn, setDropOn] = useState<string | null>(null);
-  const [mergeHint, setMergeHint] = useState<{ id: string; ready: boolean; x: number; y: number; w: number; h: number } | null>(null);
+  const [mergeHint, setMergeHint] = useState<{ id: string; ready: boolean; x: number; y: number; w: number; h: number; drag?: { id: string; w: number; h: number } } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null); // folder id, or 'root:<id>' for a path-bar crumb
   const [confirmFolderDelete, setConfirmFolderDelete] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -340,7 +340,14 @@ export function App() {
   }, []);
 
   /** What folder (or path-bar crumb) is under a screen point, ignoring the item being dragged. */
+  // The item a merge is waiting on, with its screen box from before it started to shrink.
+  const mergeBox = useRef<{ id: string; r: DOMRect } | null>(null);
   const dropTargetAt = useCallback((dragId: string, pt: { x: number; y: number }): string | null => {
+    const mb = mergeBox.current;
+    if (mb && mb.id !== dragId) {
+      const { r } = mb, mx = r.width * 0.22, my = r.height * 0.22;
+      if (pt.x > r.left + mx && pt.x < r.right - mx && pt.y > r.top + my && pt.y < r.bottom - my) return 'merge:' + mb.id;
+    }
     for (const el of document.elementsFromPoint(pt.x, pt.y)) {
       const crumb = (el as HTMLElement).closest?.('[data-crumb]') as HTMLElement | null;
       if (crumb) return crumb.dataset.crumb === folderRef.current ? null : 'root:' + crumb.dataset.crumb;
@@ -397,20 +404,43 @@ export function App() {
         const layer = el?.closest('.layer');
         if (el && layer) {
           const r = el.getBoundingClientRect(), l = layer.getBoundingClientRect(), z = vRef.current.zoom;
+          mergeBox.current = { id: tid, r };
           setMergeHint({ id: tid, ready: false, x: (r.left - l.left) / z, y: (r.top - l.top) / z, w: r.width / z, h: r.height / z });
         }
         mergeWait.current = {
           target: raw,
-          timer: window.setTimeout(() => { setDropOn(raw); setMergeHint((h) => (h && h.id === tid ? { ...h, ready: true } : h)); }, 450),
+          timer: window.setTimeout(() => {
+            setDropOn(raw);
+            // Measure the dragged item now, so both can be tucked into the ghost folder.
+            const de = document.querySelector(`.layer [data-id="${id}"]`) as HTMLElement | null;
+            const dragSize = de ? { id, w: de.offsetWidth, h: de.offsetHeight } : undefined;
+            setMergeHint((h) => (h && h.id === tid ? { ...h, ready: true, drag: dragSize } : h));
+          }, 450),
         };
         return;
       }
       if (mergeWait.current) { clearTimeout(mergeWait.current.timer); mergeWait.current = null; }
       setMergeHint(null);
+      if (pt) mergeBox.current = null; // on release, onDropAt still needs it
       setDropOn(raw);
     },
     [dropTargetAt],
   );
+
+  /** While a merge is ready, each of the two items sits in its half of the ghost folder. */
+  const mergePose = (it: Item): { dx: number; dy: number; s: number } | undefined => {
+    const h = mergeHint;
+    if (!h?.ready) return undefined;
+    const fx = h.x + h.w / 2 - 100, fy = h.y + h.h / 2 - 75; // the ghost folder's top-left
+    const fit = (w: number, hh: number) => Math.min(1, 80 / w, 104 / hh);
+    if (it.id === h.id) {
+      return { dx: fx + 54 - (h.x + h.w / 2), dy: fy + 84 - (h.y + h.h / 2), s: fit(h.w, h.h) };
+    }
+    if (h.drag && it.id === h.drag.id) {
+      return { dx: fx + 146 - (it.x + h.drag.w / 2), dy: fy + 84 - (it.y + h.drag.h / 2), s: fit(h.drag.w, h.drag.h) };
+    }
+    return undefined;
+  };
 
   const mergeIntoFolder = useCallback((aId: string, bId: string) => {
     const items = store.get().items;
@@ -439,6 +469,7 @@ export function App() {
       setDropOn(null);
       if (mergeWait.current) { clearTimeout(mergeWait.current.timer); mergeWait.current = null; }
       setMergeHint(null);
+      mergeBox.current = null;
       if (target === null) return false;
       if (target.startsWith('merge:')) {
         if (held !== target) return false;
@@ -680,6 +711,7 @@ export function App() {
             childCount={childCounts[it.id] ?? 0}
             dropTarget={dropOn === it.id}
             merge={mergeHint?.id === it.id ? (mergeHint.ready ? 'ready' : 'arm') : undefined}
+            pose={mergePose(it)}
             shrink={dragging === it.id && dropOn !== null && dropOn !== 'desk:' && !dropOn.startsWith('merge:')}
             sketchPen={editing === it.id && it.kind === 'sketch' ? sketchPen : undefined}
           />

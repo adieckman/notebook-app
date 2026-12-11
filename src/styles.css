@@ -473,8 +473,14 @@ button { font: inherit; color: inherit; }
 .crumb-swatch { width: 12px; height: 9px; border-radius: 1px 3px 1px 1px; flex: none; }
 .swatch-folder { width: 16px; height: 12px; background: #f3c877; border-radius: 1px 3px 2px 2px; position: relative; margin-top: 2px; }
 .swatch-folder::before { content: ''; position: absolute; left: 0; top: -3px; width: 7px; height: 4px; background: #f3c877; border-radius: 2px 3px 0 0; }
-.item[data-shrink] { scale: .35; opacity: .85; transition: scale .12s, opacity .12s; }
-.item { transition: scale .12s, opacity .12s; }
+/* Scale, wiggle and merge offsets live inside the item's own transform (see ItemView), so they
+   happen around the item itself rather than around the canvas origin. */
+@property --ms { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --wig { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --mdx { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mdy { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.item[data-shrink] { --ms: .35; opacity: .85; }
+.item { transition: --ms .12s, opacity .12s; }
 .swatch-note, .swatch-snippet, .swatch-folder { flex: none; }
 
 /* ---------- an open folder lying on the desk ---------- */
@@ -640,9 +646,9 @@ button { font: inherit; color: inherit; }
   animation: item-drop .46s cubic-bezier(.2, .85, .25, 1) both;
 }
 @keyframes item-drop {
-  0% { opacity: 0; translate: 0 -26px; scale: 1.07; filter: drop-shadow(0 26px 22px rgba(0, 4, 14, .35)); }
-  55% { opacity: 1; translate: 0 2px; scale: .992; filter: drop-shadow(0 4px 6px rgba(0, 4, 14, .2)); }
-  100% { opacity: 1; translate: none; scale: none; filter: none; }
+  0% { opacity: 0; translate: 0 -26px; --ms: 1.07; filter: drop-shadow(0 26px 22px rgba(0, 4, 14, .35)); }
+  55% { opacity: 1; translate: 0 2px; --ms: .992; filter: drop-shadow(0 4px 6px rgba(0, 4, 14, .2)); }
+  100% { opacity: 1; translate: none; --ms: 1; filter: none; }
 }
 @media (prefers-reduced-motion: reduce) { .item[data-drop] { animation: none !important; } }
 
@@ -758,10 +764,12 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---------- hold one item on another to make a folder ---------- */
-.item[data-merge] { scale: 1.04; transition: scale .2s cubic-bezier(.2,.8,.2,1); animation: merge-wiggle .09s ease-in-out infinite alternate; }
-@keyframes merge-wiggle { from { rotate: -.45deg; } to { rotate: .45deg; } }
+.item[data-merge] { --ms: 1.04; transition: --ms .2s cubic-bezier(.2,.8,.2,1); animation: merge-wiggle .09s ease-in-out infinite alternate; }
+@keyframes merge-wiggle { from { --wig: -.45deg; } to { --wig: .45deg; } }
+/* Ready: both items shrink into the ghost folder, side by side, the way they'll sit inside it. */
+.item[data-merge-pose] { animation: none; opacity: .92; transition: --ms .26s cubic-bezier(.2,.9,.25,1), --mdx .26s cubic-bezier(.2,.9,.25,1), --mdy .26s cubic-bezier(.2,.9,.25,1), opacity .2s; }
 /* The folder the two items are about to become, drawn as a dashed outline behind them. */
-.merge-folder { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1500000; opacity: 0; scale: .9; transition: opacity .18s, scale .25s cubic-bezier(.2,1.4,.4,1); }
+.merge-folder { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: 0; scale: .9; transition: opacity .18s, scale .25s cubic-bezier(.2,1.4,.4,1); }
 .merge-folder.ready { opacity: 1; scale: 1; }
 .merge-folder-svg { display: block; overflow: visible; }
 .merge-folder-svg path { fill: rgba(243, 200, 119, .3); stroke: #f3c877; stroke-width: 2px; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }

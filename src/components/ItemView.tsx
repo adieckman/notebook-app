@@ -26,6 +26,8 @@ interface Props {
   shrink: boolean;
   /** Another item is held on this one: 'arm' while waiting, 'ready' once letting go will make a folder. */
   merge?: 'arm' | 'ready';
+  /** Ready to merge: where this item tucks into the ghost folder (offset in world units, and scale). */
+  pose?: { dx: number; dy: number; s: number };
   /** Set only while this Sketch card is open for drawing. */
   sketchPen?: { color: string; size: number };
 }
@@ -122,7 +124,7 @@ function SketchPad({ zoom, pen, onStroke }: { zoom: number; pen: { color: string
   );
 }
 
-export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, merge, sketchPen }: Props) {
+export const ItemView = memo(function ItemView({ item, zoom, selected, editing, onSelect, onChange, onDelete, onStopEditing, snapTo, onDragOver, onDropAt, onOpen, childCount, dropTarget, shrink, merge, pose, sketchPen }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const snippetRef = useRef<HTMLTextAreaElement>(null);
@@ -296,13 +298,15 @@ export const ItemView = memo(function ItemView({ item, zoom, selected, editing, 
     'data-kind': item.kind,
     'data-shrink': shrink ? '' : undefined,
     'data-merge': merge,
+    'data-merge-pose': pose ? '' : undefined,
     onPointerDown,
     onKeyDown,
     style: {
-      transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotation}deg)`,
+      transform: `translate(${item.x}px, ${item.y}px) translate(var(--mdx, 0px), var(--mdy, 0px)) rotate(calc(${item.rotation}deg + var(--wig, 0deg))) scale(var(--ms, 1))`,
+      ...(pose ? { ['--mdx' as string]: `${pose.dx}px`, ['--mdy' as string]: `${pose.dy}px`, ['--ms' as string]: pose.s } : null),
       // Ink sits above notes like annotations; it only catches taps on the lines themselves.
       zIndex: item.kind === 'drawing' ? item.z + 1_000_000 : item.z,
-      transformOrigin: shrink ? `${grab.current.x}px ${grab.current.y}px` : undefined,
+      transformOrigin: shrink && !pose ? `${grab.current.x}px ${grab.current.y}px` : undefined,
       ['--paper' as string]: colorHex(item.kind, item.color),
     } as React.CSSProperties,
   };
