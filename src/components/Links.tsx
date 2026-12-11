@@ -116,29 +116,19 @@ export function Links({ all, visible, selected, zoom, onSelect, onCreate, onDele
   return (
     <>
       <svg ref={ref} className="links" width="1" height="1">
-        {shown.filter((s) => !s.red).map((s) => (
-          <g key={s.id} className={`link${s.id === selected ? ' selected' : ''}`}>
+        {shown.map((s) => (
+          <g key={s.id} className={`link${s.red ? ' red' : ''}${s.id === selected ? ' selected' : ''}`}>
             <path className="link-hit" d={s.d}
               onPointerDown={(e) => { e.stopPropagation(); (document.activeElement as HTMLElement | null)?.blur?.(); onSelect(s.id); }} />
             <path className="link-glow" d={s.d} />
             <path className="link-line" d={s.d} />
             <path className="link-shine" d={s.d} />
-            <path className="link-twist" d={s.d} />
-            <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={1.9} />
-            <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={1.9} />
+            {!s.red && <circle className="link-end" cx={s.p0.x} cy={s.p0.y} r={1.9} />}
+            {!s.red && <circle className="link-end" cx={s.p1.x} cy={s.p1.y} r={1.9} />}
           </g>
         ))}
       </svg>
       <svg className="links links-top" width="1" height="1">
-        {shown.filter((s) => s.red).map((s) => (
-          <g key={s.id} className={`link red${s.id === selected ? ' selected' : ''}`}>
-            <path className="link-hit" d={s.d}
-              onPointerDown={(e) => { e.stopPropagation(); (document.activeElement as HTMLElement | null)?.blur?.(); onSelect(s.id); }} />
-            <path className="link-glow" d={s.d} />
-            <path className="link-line" d={s.d} />
-            <path className="link-shine" d={s.d} />
-          </g>
-        ))}
         {draft && draftFrom && (() => {
           const c = curve(draftFrom, draftTo ?? draft.to);
           return (
