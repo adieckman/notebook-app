@@ -656,8 +656,16 @@ export function App() {
             className={`merge-folder${mergeHint.ready ? ' ready' : ''}`}
             style={{ transform: `translate(${mergeHint.x - 30}px, ${mergeHint.y - 46}px)`, width: mergeHint.w + 60, height: mergeHint.h + 74 }}
           >
-            <div className="merge-folder-tab" />
-            <div className="merge-folder-body" />
+            {(() => {
+              // One continuous folder outline: tab on the top left flowing into the body.
+              const w = mergeHint.w + 60, h = mergeHint.h + 74, t = 24, tw = Math.min(w * 0.4, 160), r = 10, i = 1;
+              const d = `M${i} ${t + r} V${h - r - i} Q${i} ${h - i} ${r + i} ${h - i} H${w - r - i} Q${w - i} ${h - i} ${w - i} ${h - r - i} V${t + r} Q${w - i} ${t} ${w - r - i} ${t} H${tw + 10} Q${tw} ${t} ${tw - 4} ${t - 8} L${tw - 10} ${i + 6} Q${tw - 12} ${i} ${tw - 20} ${i} H${r + i} Q${i} ${i} ${i} ${r + i} Z`;
+              return (
+                <svg width={w} height={h} className="merge-folder-svg">
+                  <path d={d} />
+                </svg>
+              );
+            })()}
           </div>
         )}
         {items.map((it) => (
