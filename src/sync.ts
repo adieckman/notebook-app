@@ -5,6 +5,14 @@ import { store } from './store';
 import { getPhoto, putPhoto } from './photos';
 import { WORDS } from './words';
 
+/** Turn browser network errors into something a person can act on. */
+export function friendlyError(e: unknown): string {
+  const m = (e as Error)?.message || String(e);
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m))
+    return "Can't reach the sync server right now. Check your connection, or try again in a minute.";
+  return m;
+}
+
 export type SyncStatus = 'unconfigured' | 'off' | 'connecting' | 'syncing' | 'synced' | 'offline' | 'error';
 
 interface SyncState {
@@ -161,7 +169,7 @@ async function syncOnce() {
 
     setState({ status: 'synced', lastSynced: Date.now(), error: null });
   } catch (e) {
-    const msg = (e as Error).message || String(e);
+    const msg = friendlyError(e);
     const offline = typeof navigator !== 'undefined' && !navigator.onLine;
     setState({ status: offline ? 'offline' : 'error', error: offline ? null : msg });
   } finally {
@@ -225,7 +233,7 @@ export async function joinCode(rawCode: string) {
     uploaded.clear();
     startLoop();
   } catch (e) {
-    setState({ status: saved ? 'error' : 'off', error: (e as Error).message });
+    setState({ status: saved ? 'error' : 'off', error: friendlyError(e) });
     throw e;
   }
 }

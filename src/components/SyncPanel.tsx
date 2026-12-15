@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { createLinkCode, joinCode, leave, linkUrl, makeCode, redeemLinkCode, syncNow, useSync } from '../sync';
+import { createLinkCode, joinCode, leave, linkUrl, makeCode, redeemLinkCode, syncNow, useSync, friendlyError } from '../sync';
 import { QrScanner } from './QrScanner';
 
 function ago(t: number | null) {
@@ -29,7 +29,7 @@ function LinkDevice({ onDone }: { onDone: () => void }) {
       setUntil(Date.now() + 10 * 60_000);
       setQr(await QRCode.toDataURL(linkUrl(p), { margin: 0, width: 224, color: { dark: '#0b1a33', light: '#ffffff' } }));
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(friendlyError(e));
     }
   };
   useEffect(() => {
@@ -88,7 +88,7 @@ export function SyncPanel() {
     try {
       await fn();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(friendlyError(e));
     } finally {
       setBusy(false);
     }
