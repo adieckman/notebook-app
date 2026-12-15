@@ -111,9 +111,9 @@ export function SyncPanel() {
 
   return (
     <div className="popover popover-sync">
-      <div className="sync-title">
-        <span className={`sync-dot s-${sync.status}`} /> Sync
-        <span className="sync-status">{statusText}</span>
+      {/* The menu header already says "Sync"; here just a quiet status line. */}
+      <div className="sync-statusline">
+        <span className={`sync-dot s-${sync.status}`} /> {statusText}
       </div>
 
       <div className="link-box">
@@ -129,7 +129,7 @@ export function SyncPanel() {
         </div>
       </div>
       {codeErr && <p className="sync-error">{codeErr}</p>}
-      <p className="sync-hint">To add another device, scan this with it, or type the code into its Sync menu.</p>
+      <p className="sync-hint">Scan this with your other device, or type the code into its Sync menu.</p>
 
       <form
         className="sync-section"
@@ -161,8 +161,8 @@ export function SyncPanel() {
           {busy ? 'Linking…' : 'Link'}
         </button>
         {linked && !err && <p className="sync-ok">Linked. Both devices now share the same notes.</p>}
+        {!linked && !err && <p className="sync-hint">Notes on this device are merged in, not lost.</p>}
         {err && <p className="sync-error">{err}</p>}
-        <p className="sync-hint">Notes already on this device are merged in, not lost.</p>
       </form>
 
       <button className="sync-link sync-more" onClick={() => setMore((m) => !m)}>{more ? 'Less' : 'More'}</button>

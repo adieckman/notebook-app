@@ -850,3 +850,14 @@ body.tack-away .toolbar { box-shadow: 0 0 0 2px var(--accent), 0 10px 30px rgba(
 .sync-ok { font-size: 13px; color: #8fe3a8; margin: 6px 0 0; }
 .sync-more { display: block; margin-top: 4px; }
 .link-box .pop-label { margin-bottom: 4px; }
+/* Sync panel cleanup */
+.sync-statusline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ui-muted); margin: 2px 0 10px; }
+.popover-sync .link-box { grid-template-columns: 104px 1fr; gap: 14px; padding: 12px; }
+.popover-sync .link-qr { width: 104px; height: 104px; padding: 5px; box-sizing: border-box; }
+.popover-sync .link-pin { font-size: 25px; letter-spacing: .02em; }
+.popover-sync .link-box > div { min-width: 0; }
+.popover-sync .pin-input { letter-spacing: .18em; font-size: 20px !important; }
+.popover-sync .sync-row { align-items: flex-start; }
+.popover-sync .sync-section .pop-label { margin-bottom: 6px; }
+.popover-sync .sync-primary { margin-bottom: 0; }
+.popover-sync .sync-more { margin-top: 8px; padding-bottom: 0; }
