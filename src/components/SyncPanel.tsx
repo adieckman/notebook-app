@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { createLinkCode, joinCode, leave, linkUrl, makeCode, redeemLinkCode, syncNow, useSync, friendlyError } from '../sync';
+import { createLinkCode, joinCode, leave, linkUrl, makeCode, redeemLinkCode, syncNow, useSync, friendlyError, getSyncCode } from '../sync';
 import { QrScanner } from './QrScanner';
 
 function ago(t: number | null) {
@@ -12,81 +12,71 @@ function ago(t: number | null) {
   return m === 1 ? '1 minute ago' : `${m} minutes ago`;
 }
 
-/** Shows a QR + 6-digit code that another device can use for the next 10 minutes. */
-function LinkDevice({ onDone }: { onDone: () => void }) {
+/**
+ * One simple Sync panel, the same on every device:
+ *  - this device's 6-digit code and QR (sync turns itself on the first time you open it),
+ *  - a box to type a code from another device (or scan its QR),
+ *  - the backup code and "stop syncing" tucked away at the bottom.
+ */
+export function SyncPanel() {
+  const sync = useSync();
   const [pin, setPin] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [codeErr, setCodeErr] = useState<string | null>(null);
+  const [entry, setEntry] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [linked, setLinked] = useState(false);
+  const [more, setMore] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const making = useRef(false);
 
+  // Make (or renew) this device's code. The first time, this quietly turns sync on.
   const make = async () => {
-    setErr(null);
-    setPin(null);
+    if (making.current) return;
+    making.current = true;
+    setCodeErr(null);
     try {
+      if (!getSyncCode()) await joinCode(makeCode());
       const p = await createLinkCode();
       setPin(p);
       setUntil(Date.now() + 10 * 60_000);
       setQr(await QRCode.toDataURL(linkUrl(p), { margin: 0, width: 224, color: { dark: '#0b1a33', light: '#ffffff' } }));
     } catch (e) {
-      setErr(friendlyError(e));
+      setCodeErr(friendlyError(e));
+    } finally {
+      making.current = false;
     }
   };
   useEffect(() => {
-    make();
+    if (sync.status !== 'unconfigured') make();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-
   const left = Math.max(0, Math.round((until - now) / 1000));
-  const expired = pin && left === 0;
+  // Codes last 10 minutes; a fresh one appears on its own.
+  useEffect(() => {
+    if (pin && left === 0) make();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin, left === 0]);
 
-  return (
-    <>
-      <div className="sync-title">Link a device</div>
-      {err ? (
-        <p className="sync-error">{err}</p>
-      ) : (
-        <div className="link-box">
-          {qr && !expired ? <img className="link-qr" src={qr} alt="QR code for linking" /> : <div className="link-qr" />}
-          <div>
-            <div className="link-pin">{pin ? `${pin.slice(0, 3)} ${pin.slice(3)}` : '··· ···'}</div>
-            <div className="link-exp">
-              {!pin ? 'Making a code…' : expired ? 'Expired' : `Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
-            </div>
-          </div>
-        </div>
-      )}
-      <p className="sync-hint">
-        On the new device, open the app, tap the cloud, then <b>Link to my other device</b>. Scan this QR or type the 6 digits.
-      </p>
-      <div className="sync-actions">
-        <button className="sync-link" onClick={make}>New code</button>
-        <button className="sync-link" onClick={onDone}>Done</button>
-      </div>
-    </>
-  );
-}
-
-export function SyncPanel() {
-  const sync = useSync();
-  const [mode, setMode] = useState<'start' | 'link' | 'scan' | 'long'>('start');
-  const [input, setInput] = useState('');
-  const [pin, setPin] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [showCode, setShowCode] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [confirmLeave, setConfirmLeave] = useState(false);
-  const [linking, setLinking] = useState(false);
-
-  const run = async (fn: () => Promise<void>) => {
+  const link = async (code: string) => {
     setBusy(true);
     setErr(null);
     try {
-      await fn();
+      await redeemLinkCode(code);
+      setEntry('');
+      setLinked(true);
+      setPin(null);
+      make(); // this device's own code now belongs to the shared notebook
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -103,91 +93,10 @@ export function SyncPanel() {
     );
   }
 
-  if (!sync.code) {
+  if (scanning) {
     return (
       <div className="popover popover-sync">
-        <div className="sync-title">Sync your notebook</div>
-        {mode === 'start' && (
-          <>
-            <p className="sync-text">Keep the same notes on your phone and computer. No account or password needed.</p>
-            <button className="sync-primary" onClick={() => setMode('link')}>Link to my other device</button>
-            <button className="sync-secondary" style={{ width: '100%' }} disabled={busy} onClick={() => run(() => joinCode(makeCode()))}>
-              {busy ? 'Setting up…' : 'This is my first device'}
-            </button>
-            <button className="sync-link" onClick={() => setMode('long')}>Use my backup code</button>
-          </>
-        )}
-        {mode === 'link' && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(() => redeemLinkCode(pin));
-            }}
-          >
-            <p className="sync-text">On your synced device, tap the cloud, then <b>Link a device</b>. Then scan its QR code or type the 6 digits here.</p>
-            <button type="button" className="sync-secondary" style={{ width: '100%', marginBottom: 8 }} onClick={() => setMode('scan')}>
-              Scan QR code
-            </button>
-            <input
-              id="link-pin-input"
-              className="sync-input pin-input"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="000 000"
-              maxLength={7}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/[^\d ]/g, ''))}
-            />
-            <button className="sync-primary" type="submit" disabled={busy || pin.replace(/\D/g, '').length !== 6}>
-              {busy ? 'Linking…' : 'Link this device'}
-            </button>
-            <p className="sync-hint">Notes already on this device will be merged in, not lost.</p>
-            <button type="button" className="sync-link" onClick={() => setMode('start')}>Back</button>
-          </form>
-        )}
-        {mode === 'scan' && (
-          <QrScanner
-            onCode={(p) => {
-              setPin(p);
-              setMode('link');
-              run(() => redeemLinkCode(p));
-            }}
-            onClose={() => setMode('link')}
-          />
-        )}
-        {mode === 'long' && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (input.trim()) run(() => joinCode(input));
-            }}
-          >
-            <p className="sync-text">Type the long backup code you wrote down.</p>
-            <input
-              id="sync-code-input"
-              className="sync-input"
-              placeholder="maple-orbit-tundra-fern-427"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-            />
-            <button className="sync-primary" type="submit" disabled={busy || !input.trim()}>
-              {busy ? 'Connecting…' : 'Connect this device'}
-            </button>
-            <button type="button" className="sync-link" onClick={() => setMode('start')}>Back</button>
-          </form>
-        )}
-        {err && <p className="sync-error">{err}</p>}
-      </div>
-    );
-  }
-
-  if (linking) {
-    return (
-      <div className="popover popover-sync">
-        <LinkDevice onDone={() => setLinking(false)} />
+        <QrScanner onCode={(p) => { setScanning(false); link(p); }} onClose={() => setScanning(false)} />
       </div>
     );
   }
@@ -196,50 +105,128 @@ export function SyncPanel() {
     sync.status === 'synced' ? `Synced ${ago(sync.lastSynced)}`
     : sync.status === 'syncing' || sync.status === 'connecting' ? 'Syncing…'
     : sync.status === 'offline' ? 'Offline. Changes will sync when you reconnect.'
-    : sync.status === 'error' ? `Couldn't sync: ${sync.error ?? 'unknown error'}`
-    : '';
+    : sync.status === 'error' ? sync.error ?? "Couldn't sync."
+    : 'Setting up…';
+  const digits = entry.replace(/\D/g, '');
 
   return (
     <div className="popover popover-sync">
       <div className="sync-title">
-        <span className={`sync-dot s-${sync.status}`} /> Sync is on
+        <span className={`sync-dot s-${sync.status}`} /> Sync
+        <span className="sync-status">{statusText}</span>
       </div>
-      <p className="sync-text">{statusText}</p>
-      <button className="sync-primary" onClick={() => setLinking(true)}>Link a device</button>
-      <div className="sync-section">
-        <div className="pop-label">Backup code</div>
-        <div className="sync-code">
-          <code>{showCode ? sync.code : '•••••• •••••• •••••• ••••'}</code>
-          <button className="sync-small" onClick={() => setShowCode((s) => !s)}>{showCode ? 'Hide' : 'Show'}</button>
-          <button
-            className="sync-small"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(sync.code!);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              } catch {
-                setShowCode(true);
-              }
-            }}
-          >
-            {copied ? 'Copied' : 'Copy'}
+
+      <div className="link-box">
+        {qr && left > 0 ? <img className="link-qr" src={qr} alt="QR code for linking" /> : <div className="link-qr" />}
+        <div>
+          <div className="pop-label">This device's code</div>
+          <div className="link-pin">{pin && left > 0 ? `${pin.slice(0, 3)} ${pin.slice(3)}` : '··· ···'}</div>
+          <div className="link-exp">
+            {codeErr ? <button className="sync-link" onClick={make}>Try again</button>
+              : !pin ? 'Making a code…'
+              : `Good for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
+          </div>
+        </div>
+      </div>
+      {codeErr && <p className="sync-error">{codeErr}</p>}
+      <p className="sync-hint">To add another device, scan this with it, or type the code into its Sync menu.</p>
+
+      <form
+        className="sync-section"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (digits.length === 6) link(digits);
+        }}
+      >
+        <div className="pop-label">Have a code from another device?</div>
+        <div className="sync-row">
+          <input
+            className="sync-input pin-input"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="000 000"
+            maxLength={7}
+            value={entry}
+            onChange={(e) => { setEntry(e.target.value.replace(/[^\d ]/g, '')); setLinked(false); }}
+            aria-label="Code from another device"
+          />
+          <button type="button" className="sync-scan" onClick={() => setScanning(true)} title="Scan a QR code" aria-label="Scan a QR code">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+              <circle cx="12" cy="12" r="3.2" />
+            </svg>
           </button>
         </div>
-        <p className="sync-hint">Keep this somewhere safe. You'll only need it if you ever lose all your devices.</p>
-      </div>
-      <div className="sync-actions">
-        <button className="sync-link" onClick={syncNow}>Sync now</button>
-        {confirmLeave ? (
-          <span className="sync-confirm">
-            Stop syncing here?{' '}
-            <button className="sync-link danger" onClick={() => { leave(); setConfirmLeave(false); }}>Yes, stop</button>{' '}
-            <button className="sync-link" onClick={() => setConfirmLeave(false)}>No</button>
-          </span>
-        ) : (
-          <button className="sync-link" onClick={() => setConfirmLeave(true)}>Stop syncing on this device</button>
-        )}
-      </div>
+        <button className="sync-primary" type="submit" disabled={busy || digits.length !== 6}>
+          {busy ? 'Linking…' : 'Link'}
+        </button>
+        {linked && !err && <p className="sync-ok">Linked. Both devices now share the same notes.</p>}
+        {err && <p className="sync-error">{err}</p>}
+        <p className="sync-hint">Notes already on this device are merged in, not lost.</p>
+      </form>
+
+      <button className="sync-link sync-more" onClick={() => setMore((m) => !m)}>{more ? 'Less' : 'More'}</button>
+      {more && sync.code && (
+        <div className="sync-section">
+          <div className="pop-label">Backup code</div>
+          <div className="sync-code">
+            <code>{showCode ? sync.code : '•••••• •••••• •••••• ••••'}</code>
+            <button className="sync-small" onClick={() => setShowCode((v) => !v)}>{showCode ? 'Hide' : 'Show'}</button>
+            <button
+              className="sync-small"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(sync.code!);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                } catch {
+                  setShowCode(true);
+                }
+              }}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <p className="sync-hint">Keep this somewhere safe. It gets your notes back if you ever lose every device.</p>
+          <BackupEntry />
+          <div className="sync-actions">
+            <button className="sync-link" onClick={syncNow}>Sync now</button>
+            {confirmLeave ? (
+              <span className="sync-confirm">
+                Stop syncing here?{' '}
+                <button className="sync-link danger" onClick={() => { leave(); setConfirmLeave(false); setPin(null); }}>Yes, stop</button>{' '}
+                <button className="sync-link" onClick={() => setConfirmLeave(false)}>No</button>
+              </span>
+            ) : (
+              <button className="sync-link" onClick={() => setConfirmLeave(true)}>Stop syncing on this device</button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Restore from a written-down backup code. */
+function BackupEntry() {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!open) return <button className="sync-link" onClick={() => setOpen(true)}>Use a backup code instead</button>;
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!input.trim()) return;
+        setBusy(true);
+        setErr(null);
+        try { await joinCode(input); setOpen(false); } catch (e2) { setErr(friendlyError(e2)); } finally { setBusy(false); }
+      }}
+    >
+      <input className="sync-input" placeholder="maple-orbit-tundra-fern-427" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />
+      <button className="sync-primary" type="submit" disabled={busy || !input.trim()}>{busy ? 'Connecting…' : 'Use backup code'}</button>
+      {err && <p className="sync-error">{err}</p>}
+    </form>
   );
 }

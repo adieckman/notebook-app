@@ -253,6 +253,11 @@ export function syncNow() {
 if (configured && saved && typeof window !== 'undefined') startLoop();
 
 
+/** The current notebook's long code, or null when sync is off. */
+export function getSyncCode(): string | null {
+  return saved?.code ?? null;
+}
+
 /** On a synced device: get a 6-digit code (valid 10 minutes) for linking another device. */
 export async function createLinkCode(): Promise<string> {
   if (!saved) throw new Error('Sync is not on.');
