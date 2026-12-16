@@ -861,3 +861,20 @@ body.tack-away .toolbar { box-shadow: 0 0 0 2px var(--accent), 0 10px 30px rgba(
 .popover-sync .sync-section .pop-label { margin-bottom: 6px; }
 .popover-sync .sync-primary { margin-bottom: 0; }
 .popover-sync .sync-more { margin-top: 8px; padding-bottom: 0; }
+
+/* ---------- phones ---------- */
+/* The tile rack spans the screen, with a small margin, and the tools spread out evenly. */
+@media (max-width: 600px) {
+  .toolbar {
+    left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+    transform: none; max-width: none;
+    justify-content: space-between; padding: 6px 8px 16px;
+  }
+  .toolbar > .tb-btn { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; }
+  .toolbar .tb-btn svg, .toolbar .tb-btn > span:first-child { transform: scale(1.25); }
+  .toolbar .tb-btn > .tb-tack, .toolbar .tb-tack svg { transform: none; }
+}
+/* iOS Home Screen bug: keep the corner buttons below the frosted band at the top. */
+html.ios-band .settings { top: calc(max(16px, env(safe-area-inset-top)) + 56px); }
+html.ios-band .search { top: calc(max(16px, env(safe-area-inset-top)) + 106px); }
+html.ios-band .pathbar, html.ios-band .toast { top: calc(max(16px, env(safe-area-inset-top)) + 56px); }
